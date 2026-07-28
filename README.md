@@ -1,2 +1,0 @@
-# Velyra-ERP
-Em desenvolvimento
