@@ -1,0 +1,6 @@
+<Solution>
+  <Project Path="Velyra.API/Velyra.API.csproj" />
+  <Project Path="Velyra.Application/Velyra.Application.csproj" />
+  <Project Path="Velyra.Domain/Velyra.Domain.csproj" />
+  <Project Path="Velyra.Infrastructure/Velyra.Infrastructure.csproj" />
+</Solution>
