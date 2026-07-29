@@ -1,6 +1,6 @@
-@Velyra.API_HostAddress = http://localhost:5255
+@Velyra.Api_HostAddress = http://localhost:5282
 
-GET {{Velyra.API_HostAddress}}/weatherforecast/
+GET {{Velyra.Api_HostAddress}}/weatherforecast/
 Accept: application/json
 
 ###

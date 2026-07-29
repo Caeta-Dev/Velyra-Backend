@@ -11,8 +11,10 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\Velyra.Infrastructure\Velyra.Infrastructure.csproj" />
     <ProjectReference Include="..\Velyra.Application\Velyra.Application.csproj" />
+    <ProjectReference Include="..\Velyra.Persistence\Velyra.Persistence.csproj" />
+    <ProjectReference Include="..\Velyra.Infrastructure\Velyra.Infrastructure.csproj" />
+    <ProjectReference Include="..\Velyra.Shared\Velyra.Shared.csproj" />
   </ItemGroup>
 
 </Project>

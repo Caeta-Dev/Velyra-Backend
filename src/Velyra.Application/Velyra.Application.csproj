@@ -2,6 +2,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Velyra.Domain\Velyra.Domain.csproj" />
+    <ProjectReference Include="..\Velyra.Shared\Velyra.Shared.csproj" />
   </ItemGroup>
 
   <PropertyGroup>
