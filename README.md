@@ -101,7 +101,7 @@ O Velyra foi projetado utilizando padrões amplamente adotados pelo mercado para
 # 📂 Estrutura do Projeto
 
 ```text
-Velyra
+Velyra-ERP
 │
 ├── src
 │   ├── Velyra.Api
@@ -115,7 +115,6 @@ Velyra
 │
 ├── database
 │   ├── schemas
-│   ├── migrations
 │   ├── seeds
 │   ├── views
 │   ├── procedures
@@ -124,14 +123,17 @@ Velyra
 │
 ├── docs
 │   ├── arquitetura
-│   ├── banco
+│   ├── database
 │   ├── api
 │   ├── roadmap
 │   ├── backlog
-│   ├── adrs
-│   └── mermaid
+│   ├── adr
+│   ├── mermaid
+│   ├── assets
+│   └── templates
 │
 └── .github
+
 ```
 
 ---
