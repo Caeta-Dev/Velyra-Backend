@@ -347,7 +347,7 @@ Este projeto está licenciado sob a licença MIT.
 
 <div align="center">
 
-### Desenvolvido com ❤️ utilizando .NET, SQL Server e React.
+### Desenvolvido com .NET, SQL Server e React.
 
 **Velyra ERP — Onde gestão, dados e tecnologia trabalham juntos.**
 
