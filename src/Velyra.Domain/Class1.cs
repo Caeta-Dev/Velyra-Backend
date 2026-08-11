@@ -1,6 +1,1 @@
-﻿namespace Velyra.Domain;
-
-public class Class1
-{
-
-}
+// Arquivo depreciado. Pode ser excluído.
