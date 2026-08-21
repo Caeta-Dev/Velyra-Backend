@@ -20,6 +20,12 @@ public class AppDbContext : DbContext
         
         // Exemplo de configuração adicional Fluent API (se necessário no futuro)
         modelBuilder.Entity<Aluno>()
+            .HasOne(a => a.Plano)
+            .WithMany()
+            .HasForeignKey(a => a.PlanoId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        modelBuilder.Entity<Aluno>()
             .Property(a => a.Nome)
             .HasMaxLength(150)
             .IsRequired();
@@ -58,5 +64,10 @@ public class AppDbContext : DbContext
             .Property(p => p.MetodoPagamento)
             .HasMaxLength(50)
             .IsRequired();
+
+        modelBuilder.Entity<Pagamento>()
+            .Property(p => p.Acompanhamento)
+            .HasMaxLength(100)
+            .IsRequired(false);
     }
 }

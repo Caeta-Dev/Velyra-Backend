@@ -10,6 +10,8 @@ public class Aluno
     public bool Ativo { get; set; } = true;
     public DateTime DataCadastro { get; set; } = DateTime.UtcNow;
 
-    // Relacionamento
+    // Relacionamentos
+    public Guid? PlanoId { get; set; }
+    public Plano? Plano { get; set; }
     public ICollection<Pagamento> Pagamentos { get; set; } = new List<Pagamento>();
 }

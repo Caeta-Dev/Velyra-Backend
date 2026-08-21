@@ -5,4 +5,8 @@
   <Project Path="Velyra.Infrastructure/Velyra.Infrastructure.csproj" />
   <Project Path="Velyra.Persistence/Velyra.Persistence.csproj" />
   <Project Path="Velyra.Shared/Velyra.Shared.csproj" />
+  <Project Path="../tests/Velyra.UnitTests/Velyra.UnitTests.csproj" />
+  <Project Path="../tests/Velyra.IntegrationTests/Velyra.IntegrationTests.csproj" />
+  <Project Path="../tests/Velyra.ApiTests/Velyra.ApiTests.csproj" />
 </Solution>
+

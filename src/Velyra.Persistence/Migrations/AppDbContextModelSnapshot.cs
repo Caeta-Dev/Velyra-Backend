@@ -52,7 +52,12 @@ namespace Velyra.Persistence.Migrations
                         .HasMaxLength(150)
                         .HasColumnType("nvarchar(150)");
 
+                    b.Property<Guid?>("PlanoId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.HasKey("Id");
+
+                    b.HasIndex("PlanoId");
 
                     b.ToTable("Alunos");
                 });
@@ -63,10 +68,20 @@ namespace Velyra.Persistence.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<string>("Acompanhamento")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
                     b.Property<Guid>("AlunoId")
                         .HasColumnType("uniqueidentifier");
 
                     b.Property<DateTime>("DataPagamento")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("DataRegistro")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("DataVencimento")
                         .HasColumnType("datetime2");
 
                     b.Property<string>("MetodoPagamento")
@@ -116,6 +131,16 @@ namespace Velyra.Persistence.Migrations
                     b.HasKey("Id");
 
                     b.ToTable("Planos");
+                });
+
+            modelBuilder.Entity("Velyra.Domain.Entities.Aluno", b =>
+                {
+                    b.HasOne("Velyra.Domain.Entities.Plano", "Plano")
+                        .WithMany()
+                        .HasForeignKey("PlanoId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("Plano");
                 });
 
             modelBuilder.Entity("Velyra.Domain.Entities.Pagamento", b =>
