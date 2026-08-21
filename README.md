@@ -112,6 +112,9 @@ Velyra-ERP
 │   └── Velyra.Shared
 │
 ├── tests
+│   ├── Velyra.UnitTests
+│   ├── Velyra.IntegrationTests
+│   └── Velyra.ApiTests
 │
 ├── database
 │   ├── schemas
@@ -264,6 +267,30 @@ dotnet run --project src/Velyra.Api
 
 ```bash
 dotnet ef database update
+```
+
+---
+
+## 🧪 Testes e Qualidade de Código
+
+O projeto conta com uma estrutura moderna de testes automatizados utilizando **xUnit**, **FluentAssertions**, **NSubstitute** e **Testcontainers** (SQL Server).
+
+Para mais detalhes sobre as decisões e estrutura dos testes, consulte o [ADR 0001: Estratégia de Testes](file:///d:/PROJETOS/Velyra-ERP/docs/adr/0001-estrategia-testes.md).
+
+### Executar todos os testes
+```bash
+dotnet test src/Velyra.slnx
+```
+
+### Executar testes por tipo
+*   **Unitários:** `dotnet test tests/Velyra.UnitTests`
+*   **Integração:** `dotnet test tests/Velyra.IntegrationTests`
+*   **API (End-to-End):** `dotnet test tests/Velyra.ApiTests`
+
+### Inspeção de Vulnerabilidades de Segurança (Pacotes)
+Para verificar vulnerabilidades conhecidas nos pacotes do projeto (incluindo transitivos):
+```bash
+dotnet list src/Velyra.slnx package --vulnerable --include-transitive
 ```
 
 ---
