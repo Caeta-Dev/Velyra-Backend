@@ -55,9 +55,15 @@ namespace Velyra.Persistence.Migrations
                     b.Property<Guid?>("PlanoId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.HasKey("Id");
 
                     b.HasIndex("PlanoId");
+
+                    b.HasIndex("TenantId", "CPF")
+                        .IsUnique();
 
                     b.ToTable("Alunos");
                 });

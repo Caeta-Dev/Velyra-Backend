@@ -7,15 +7,25 @@ using Velyra.Domain.Entities;
 using Velyra.Persistence.Repositories;
 using Velyra.IntegrationTests.Database;
 
+using Velyra.Domain.Interfaces;
+
 namespace Velyra.IntegrationTests.Persistence;
+
+public class TestTenantProvider : ITenantProvider
+{
+    public Guid TenantId { get; set; } = Guid.Parse("11111111-1111-1111-1111-111111111111");
+    public Guid GetTenantId() => TenantId;
+}
 
 public class AlunoRepositoryTests : IClassFixture<DatabaseFixture>
 {
     private readonly TestDbContextFactory _contextFactory;
+    private readonly TestTenantProvider _tenantProvider;
 
     public AlunoRepositoryTests(DatabaseFixture fixture)
     {
         _contextFactory = new TestDbContextFactory(fixture.ConnectionString);
+        _tenantProvider = new TestTenantProvider();
     }
 
     [Fact]
@@ -23,11 +33,12 @@ public class AlunoRepositoryTests : IClassFixture<DatabaseFixture>
     {
         // Arrange
         await using var context = _contextFactory.CreateContext();
-        var repository = new AlunoRepository(context);
+        var repository = new AlunoRepository(context, _tenantProvider);
 
         var aluno = new Aluno
         {
             Id = Guid.NewGuid(),
+            TenantId = _tenantProvider.TenantId,
             Nome = "Maria Repositorio",
             Email = "maria.repo@email.com",
             CPF = "12312312344",
@@ -42,7 +53,7 @@ public class AlunoRepositoryTests : IClassFixture<DatabaseFixture>
 
         // Assert
         await using var assertContext = _contextFactory.CreateContext();
-        var assertRepository = new AlunoRepository(assertContext);
+        var assertRepository = new AlunoRepository(assertContext, _tenantProvider);
         
         var retrieved = await assertRepository.GetByIdAsync(aluno.Id);
 
@@ -72,6 +83,7 @@ public class AlunoRepositoryTests : IClassFixture<DatabaseFixture>
         var aluno = new Aluno
         {
             Id = alunoId,
+            TenantId = _tenantProvider.TenantId,
             Nome = "Joao Relacionamento Repo",
             Email = "joao.rel.repo@email.com",
             CPF = "99988877766",
@@ -95,7 +107,7 @@ public class AlunoRepositoryTests : IClassFixture<DatabaseFixture>
 
         // Act
         await using var actContext = _contextFactory.CreateContext();
-        var repository = new AlunoRepository(actContext);
+        var repository = new AlunoRepository(actContext, _tenantProvider);
         var result = await repository.GetByIdWithPlanoAndPagamentosAsync(alunoId);
 
         // Assert
@@ -111,11 +123,12 @@ public class AlunoRepositoryTests : IClassFixture<DatabaseFixture>
     {
         // Arrange
         await using var context = _contextFactory.CreateContext();
-        var repository = new AlunoRepository(context);
+        var repository = new AlunoRepository(context, _tenantProvider);
 
         var aluno = new Aluno
         {
             Id = Guid.NewGuid(),
+            TenantId = _tenantProvider.TenantId,
             Nome = "Original Name",
             Email = "original@email.com",
             CPF = "77766655544",
@@ -131,7 +144,7 @@ public class AlunoRepositoryTests : IClassFixture<DatabaseFixture>
 
         // Assert
         await using var assertContext = _contextFactory.CreateContext();
-        var assertRepository = new AlunoRepository(assertContext);
+        var assertRepository = new AlunoRepository(assertContext, _tenantProvider);
         var retrieved = await assertRepository.GetByIdAsync(aluno.Id);
 
         retrieved.Should().NotBeNull();
@@ -143,11 +156,12 @@ public class AlunoRepositoryTests : IClassFixture<DatabaseFixture>
     {
         // Arrange
         await using var context = _contextFactory.CreateContext();
-        var repository = new AlunoRepository(context);
+        var repository = new AlunoRepository(context, _tenantProvider);
 
         var aluno = new Aluno
         {
             Id = Guid.NewGuid(),
+            TenantId = _tenantProvider.TenantId,
             Nome = "ToDelete",
             Email = "todelete@email.com",
             CPF = "00000000000",
@@ -162,7 +176,7 @@ public class AlunoRepositoryTests : IClassFixture<DatabaseFixture>
 
         // Assert
         await using var assertContext = _contextFactory.CreateContext();
-        var assertRepository = new AlunoRepository(assertContext);
+        var assertRepository = new AlunoRepository(assertContext, _tenantProvider);
         var retrieved = await assertRepository.GetByIdAsync(aluno.Id);
 
         retrieved.Should().BeNull();

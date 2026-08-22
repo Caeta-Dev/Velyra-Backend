@@ -25,6 +25,7 @@ public class AlunoPersistenceTests : IClassFixture<DatabaseFixture>
         var aluno = new Aluno
         {
             Id = Guid.NewGuid(),
+            TenantId = Guid.NewGuid(),
             Nome = "João Teste",
             Email = "joao@email.com",
             CPF = "12345678901",
@@ -55,6 +56,7 @@ public class AlunoPersistenceTests : IClassFixture<DatabaseFixture>
         var aluno = new Aluno
         {
             Id = Guid.NewGuid(),
+            TenantId = Guid.NewGuid(),
             Nome = null!, // Nome é obrigatório
             Email = "email@teste.com",
             CPF = "12345678901"
@@ -76,6 +78,7 @@ public class AlunoPersistenceTests : IClassFixture<DatabaseFixture>
         var aluno = new Aluno
         {
             Id = Guid.NewGuid(),
+            TenantId = Guid.NewGuid(),
             Nome = "Maria Teste",
             Email = "maria@email.com",
             CPF = "123456789012345" // CPF tem MaxLength de 11 no AppDbContext

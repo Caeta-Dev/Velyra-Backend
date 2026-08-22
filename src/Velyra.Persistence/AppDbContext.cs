@@ -26,6 +26,14 @@ public class AppDbContext : DbContext
             .OnDelete(DeleteBehavior.Restrict);
 
         modelBuilder.Entity<Aluno>()
+            .Property(a => a.TenantId)
+            .IsRequired();
+
+        modelBuilder.Entity<Aluno>()
+            .HasIndex(a => new { a.TenantId, a.CPF })
+            .IsUnique();
+
+        modelBuilder.Entity<Aluno>()
             .Property(a => a.Nome)
             .HasMaxLength(150)
             .IsRequired();

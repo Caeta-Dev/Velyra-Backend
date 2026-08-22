@@ -39,6 +39,7 @@ public class PagamentoPersistenceTests : IClassFixture<DatabaseFixture>
         var aluno = new Aluno
         {
             Id = Guid.NewGuid(),
+            TenantId = Guid.NewGuid(),
             Nome = "Pedro Relacionamento",
             Email = "pedro@email.com",
             CPF = "98765432100",
@@ -101,6 +102,7 @@ public class PagamentoPersistenceTests : IClassFixture<DatabaseFixture>
         var aluno = new Aluno
         {
             Id = Guid.NewGuid(),
+            TenantId = Guid.NewGuid(),
             Nome = "Carlos Restrito",
             Email = "carlos@email.com",
             CPF = "11122233344",
