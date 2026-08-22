@@ -1,4 +1,3 @@
-````
 # 🚀 Velyra ERP
 
 > Plataforma de gestão para academias e profissionais do esporte.
