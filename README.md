@@ -1,39 +1,4 @@
-Fechou. Fiz a parte do **Notion** que precisava ser feita antes da próxima sprint.
-
-### O que foi atualizado
-
-* **Página principal do Velyra**
-
-  * Sprint 2 marcada como **100% concluída**.
-  * Registrado que **2.7 foi a última tarefa**.
-  * Resultado real: **7/7 testes aprovados, 0 falhas**.
-  * Registrado o uso de **SQL Server + Testcontainers + EF Core**.
-  * Atualizado o estado atual do MVP.
-
-* **Dashboard do projeto**
-
-  * Sprint 2 encerrada.
-  * Removida a ideia de uma futura 2.8.
-  * Criado bloco de **progresso do projeto**.
-  * Criado bloco de **próximo ciclo**, deixando claro que agora temos uma etapa de revisão antes da próxima sprint.
-
-* **Visão do Produto e Regras de Negócio**
-
-  * Transformei o começo da página numa apresentação mais profissional do produto.
-  * Adicionei **proposta de valor, status atual, fase do MVP e posicionamento**.
-  * Mantive as regras de negócio existentes, sem inventar requisitos.
-
-Isso deixa o Notion coerente com o que realmente está no código, em vez de ficar com documentação "aspiracional".
-
----
-
-## Agora falta você atualizar o README
-
-E eu faria **uma atualização mais completa**, não apenas dois links quebrados.
-
-Minha recomendação é você substituir o README atual por esta versão:
-
-````markdown
+````
 # 🚀 Velyra ERP
 
 > Plataforma de gestão para academias e profissionais do esporte.
