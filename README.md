@@ -1,109 +1,93 @@
-<div align="center">
+Fechou. Fiz a parte do **Notion** que precisava ser feita antes da próxima sprint.
 
+### O que foi atualizado
+
+* **Página principal do Velyra**
+
+  * Sprint 2 marcada como **100% concluída**.
+  * Registrado que **2.7 foi a última tarefa**.
+  * Resultado real: **7/7 testes aprovados, 0 falhas**.
+  * Registrado o uso de **SQL Server + Testcontainers + EF Core**.
+  * Atualizado o estado atual do MVP.
+
+* **Dashboard do projeto**
+
+  * Sprint 2 encerrada.
+  * Removida a ideia de uma futura 2.8.
+  * Criado bloco de **progresso do projeto**.
+  * Criado bloco de **próximo ciclo**, deixando claro que agora temos uma etapa de revisão antes da próxima sprint.
+
+* **Visão do Produto e Regras de Negócio**
+
+  * Transformei o começo da página numa apresentação mais profissional do produto.
+  * Adicionei **proposta de valor, status atual, fase do MVP e posicionamento**.
+  * Mantive as regras de negócio existentes, sem inventar requisitos.
+
+Isso deixa o Notion coerente com o que realmente está no código, em vez de ficar com documentação "aspiracional".
+
+---
+
+## Agora falta você atualizar o README
+
+E eu faria **uma atualização mais completa**, não apenas dois links quebrados.
+
+Minha recomendação é você substituir o README atual por esta versão:
+
+````markdown
 # 🚀 Velyra ERP
 
-### Gestão inteligente para empresas em crescimento.
+> Plataforma de gestão para academias e profissionais do esporte.
 
-Sistema ERP moderno, modular e escalável desenvolvido com **.NET 10**, **SQL Server** e **React**, seguindo os princípios de **Clean Architecture**, **DDD** e boas práticas de Engenharia de Software.
+O **Velyra ERP** é um sistema de gestão desenvolvido para centralizar alunos, operação e financeiro em um único ambiente.
 
-![Status](https://img.shields.io/badge/status-em%20desenvolvimento-blue)
-![.NET](https://img.shields.io/badge/.NET-10-purple)
-![C#](https://img.shields.io/badge/C%23-14-239120)
-![SQL Server](https://img.shields.io/badge/SQL%20Server-2022-CC2927)
-![React](https://img.shields.io/badge/React-19-61DAFB)
-![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6)
-![License](https://img.shields.io/badge/license-MIT-success)
+O projeto nasceu da necessidade de substituir controles baseados em planilhas e processos dispersos por uma plataforma moderna, segura e escalável.
 
-</div>
+O foco inicial está no gerenciamento do ciclo de vida do aluno, desde seu cadastro até pagamentos, presença, evolução e graduação.
+
+> ⚠️ **Status:** projeto em desenvolvimento — V1 / MVP.
 
 ---
 
-# 📖 Sobre o Projeto
+## 🎯 Objetivo
 
-O **Velyra ERP** é uma plataforma de gestão empresarial desenvolvida para centralizar processos operacionais, relacionamento com clientes (CRM), gestão financeira, indicadores estratégicos e integrações.
+O Velyra busca permitir que academias, personal trainers e profissionais do esporte gerenciem sua operação sem depender de múltiplas planilhas e ferramentas desconectadas.
 
-O projeto nasceu da necessidade de substituir processos baseados em planilhas e aplicações isoladas por uma solução moderna, auditável, escalável e preparada para evolução como **Software as a Service (SaaS)**.
+A plataforma foi planejada para oferecer:
 
-Mais do que um ERP, o Velyra é um projeto construído para aplicar conceitos modernos de Engenharia de Software, arquitetura limpa e desenvolvimento orientado ao domínio.
-
----
-
-# 🎯 Objetivos
-
-- Centralizar informações operacionais
-- Automatizar processos internos
-- Reduzir atividades manuais
-- Garantir rastreabilidade dos dados
-- Facilitar integrações
-- Gerar indicadores estratégicos em tempo real
-- Preparar a aplicação para arquitetura Multi-Tenant
+- 👤 Gestão de alunos
+- 💰 Controle financeiro
+- 📅 Gestão de aulas
+- 🥋 Evolução e graduação
+- 📊 Relatórios
+- 📧 Comunicação por e-mail
+- 🔐 Controle de acesso
+- 🏢 Estrutura preparada para Multi-Tenant
 
 ---
 
-# 🏛 Arquitetura
+## 💡 Problema
 
-O Velyra foi projetado utilizando padrões amplamente adotados pelo mercado para garantir escalabilidade e facilidade de manutenção.
+Pequenas academias e profissionais do esporte frequentemente dependem de:
 
-## Princípios
+- Planilhas;
+- Anotações manuais;
+- Aplicativos diferentes para cada necessidade;
+- Controle financeiro separado;
+- Comunicação manual com alunos;
+- Falta de histórico centralizado.
 
-- Clean Architecture
-- Domain-Driven Design (DDD)
-- SOLID
-- Separation of Concerns
-- Repository Pattern
-- Unit of Work
-- Dependency Injection
-- RESTful APIs
-- Code First
-- Multi-Tenant Ready
+O Velyra propõe centralizar esses processos em uma única plataforma.
 
 ---
 
-# 💻 Stack Tecnológica
+## 🏗️ Arquitetura
 
-## Backend
-
-- .NET 10
-- ASP.NET Core Web API
-- C# 14
-- Entity Framework Core
-
-## Banco de Dados
-
-- SQL Server
-- SQL Views
-- Stored Procedures
-- Functions
-
-## Frontend
-
-- React
-- TypeScript
-
-## Integrações
-
-- Google Apps Script
-- REST APIs
-
-## Analytics
-
-- Looker Studio
-
-## Ferramentas
-
-- Git
-- GitHub
-- Swagger / OpenAPI
-- Notion
-
----
-
-# 📂 Estrutura do Projeto
+O projeto utiliza uma arquitetura organizada por responsabilidades:
 
 ```text
-Velyra-ERP
+Velyra ERP
 │
-├── src
+├── src/
 │   ├── Velyra.Api
 │   ├── Velyra.Application
 │   ├── Velyra.Domain
@@ -111,273 +95,292 @@ Velyra-ERP
 │   ├── Velyra.Persistence
 │   └── Velyra.Shared
 │
-├── tests
+├── tests/
 │   ├── Velyra.UnitTests
 │   ├── Velyra.IntegrationTests
 │   └── Velyra.ApiTests
 │
-├── database
-│   ├── schemas
-│   ├── seeds
-│   ├── views
-│   ├── procedures
-│   ├── functions
-│   └── scripts
-│
-├── docs
-│   ├── arquitetura
-│   ├── database
-│   ├── api
-│   ├── roadmap
-│   ├── backlog
-│   ├── adr
-│   ├── mermaid
-│   ├── assets
-│   └── templates
-│
-└── .github
+└── docs/
+    ├── adr/
+    ├── arquitetura/
+    ├── banco/
+    ├── api/
+    ├── backlog/
+    └── roadmap/
+````
 
-```
+### Camadas
+
+| Projeto                 | Responsabilidade                          |
+| ----------------------- | ----------------------------------------- |
+| `Velyra.Api`            | HTTP, endpoints e composição da aplicação |
+| `Velyra.Application`    | Casos de uso e regras de aplicação        |
+| `Velyra.Domain`         | Domínio e regras de negócio               |
+| `Velyra.Persistence`    | Persistência e Entity Framework Core      |
+| `Velyra.Infrastructure` | Integrações e infraestrutura externa      |
+| `Velyra.Shared`         | Componentes compartilhados                |
 
 ---
 
-# 📐 Arquitetura da Aplicação
+## 🧰 Stack
 
-```mermaid
-graph TD
+### Backend
 
-React --> API
+* .NET 10
+* C#
+* ASP.NET Core
+* Entity Framework Core
+* SQL Server
 
-AppsScript --> API
+### Testes
 
-API --> Application
+* xUnit
+* FluentAssertions
+* NSubstitute
+* Testcontainers
+* WebApplicationFactory
 
-Application --> Domain
+### Desenvolvimento
 
-Application --> Persistence
-
-Persistence --> SQLServer
-
-SQLServer --> LookerStudio
-```
-
----
-
-# 🗄 Banco de Dados
-
-O banco foi modelado utilizando SQL Server e organizado por domínios.
-
-| Schema | Responsabilidade |
-|----------|----------------|
-| core | Estrutura principal |
-| crm | Clientes e relacionamento |
-| financeiro | Cobranças e pagamentos |
-| seguranca | Autenticação e auditoria |
-| config | Configurações |
-| analytics | Views e indicadores |
+* Git
+* GitHub
+* Docker
+* Docker Desktop
 
 ---
 
-# 🔄 Fluxo de Desenvolvimento
+## 🧪 Estratégia de Testes
 
-Todo desenvolvimento segue o mesmo fluxo.
+O projeto segue uma abordagem baseada na **Pirâmide de Testes**.
 
 ```text
-Regra de Negócio
-
-↓
-
-User Story
-
-↓
-
-Modelagem
-
-↓
-
-Dicionário de Dados
-
-↓
-
-SQL Server
-
-↓
-
-Entity Framework
-
-↓
-
-API
-
-↓
-
-Testes
-
-↓
-
-Frontend
-
-↓
-
-Dashboard
+             ┌──────────────┐
+             │   API / E2E  │
+             │     ~10%     │
+             ├──────────────┤
+             │ Integração   │
+             │     ~20%     │
+             ├──────────────┤
+             │   Unitários  │
+             │     ~70%     │
+             └──────────────┘
 ```
+
+### Testes Unitários
+
+Validam regras isoladas de domínio e aplicação.
+
+### Testes de Integração
+
+Validam persistência e integração entre componentes utilizando **SQL Server real em containers**.
+
+### Testes de API
+
+Validam os endpoints HTTP utilizando `WebApplicationFactory`.
 
 ---
 
-# 🚀 Como Executar
+## 🐳 Testes de Persistência
 
-## Pré-requisitos
+Os testes de integração utilizam **Testcontainers** para executar SQL Server real durante os testes.
 
-- .NET 10 SDK
-- SQL Server 2022
-- Visual Studio 2022 ou Visual Studio Code
-- Git
+Isso permite validar:
 
----
+* Persistência de entidades;
+* Relacionamentos;
+* Restrições;
+* Comportamento do Entity Framework Core;
+* Migrações;
+* Comportamento real do SGBD.
 
-## Clonar o projeto
-
-```bash
-git clone https://github.com/seu-usuario/velyra.git
-```
-
-```bash
-cd Velyra
-```
+A infraestrutura é criada e destruída automaticamente durante a execução da suíte.
 
 ---
 
-## Restaurar dependências
+## ✅ Estado atual
 
-```bash
-dotnet restore
+### Sprint 1 — Fundação inicial
+
+🟢 **Concluída**
+
+### Sprint 2 — Fundação, Persistência e Qualidade
+
+🟢 **Concluída — 100%**
+
+Principais resultados:
+
+* Estrutura da solução consolidada;
+* Arquitetura em camadas;
+* Estratégia de testes definida;
+* Projetos de testes separados;
+* Legado de importação financeira removido;
+* Testes de persistência implementados;
+* SQL Server real validado via Testcontainers;
+* Testes unitários, integração e API executando.
+
+### Última validação
+
+```text
+Total:      7
+Aprovados:  7
+Falhas:     0
+Ignorados:  0
 ```
 
----
+Comando utilizado:
 
-## Executar a API
-
-```bash
-dotnet run --project src/Velyra.Api
-```
-
----
-
-## Aplicar as Migrations
-
-```bash
-dotnet ef database update
-```
-
----
-
-## 🧪 Testes e Qualidade de Código
-
-O projeto conta com uma estrutura moderna de testes automatizados utilizando **xUnit**, **FluentAssertions**, **NSubstitute** e **Testcontainers** (SQL Server).
-
-Para mais detalhes sobre as decisões e estrutura dos testes, consulte o [ADR 0001: Estratégia de Testes](file:///d:/PROJETOS/Velyra-ERP/docs/adr/0001-estrategia-testes.md).
-
-### Executar todos os testes
 ```bash
 dotnet test src/Velyra.slnx
 ```
 
-### Executar testes por tipo
-*   **Unitários:** `dotnet test tests/Velyra.UnitTests`
-*   **Integração:** `dotnet test tests/Velyra.IntegrationTests`
-*   **API (End-to-End):** `dotnet test tests/Velyra.ApiTests`
+---
 
-### Inspeção de Vulnerabilidades de Segurança (Pacotes)
-Para verificar vulnerabilidades conhecidas nos pacotes do projeto (incluindo transitivos):
+## 📋 MVP
+
+O MVP prioriza:
+
+* [ ] Login e controle de acesso
+* [ ] Cadastro de alunos
+* [ ] Manutenção de cadastro
+* [ ] Registro e controle de pagamentos
+* [ ] Envio de e-mails
+
+Funcionalidades adicionais serão implementadas progressivamente.
+
+---
+
+## 🗺️ Roadmap
+
+O projeto está sendo desenvolvido de forma incremental.
+
+### Fundação
+
+* [x] Estrutura da solução
+* [x] Arquitetura inicial
+* [x] Persistência
+* [x] Estratégia de testes
+* [x] Testes de integração da persistência
+
+### MVP
+
+* [ ] Autenticação
+* [ ] Autorização
+* [ ] Gestão de alunos
+* [ ] Gestão financeira
+* [ ] Comunicação por e-mail
+
+### Evolução
+
+* [ ] Gestão de aulas
+* [ ] Presença
+* [ ] Graduação
+* [ ] Relatórios
+* [ ] Analytics
+* [ ] Multi-Tenant completo
+* [ ] Integrações de pagamento
+
+---
+
+## 📚 Documentação
+
+A documentação técnica do projeto está organizada em:
+
+* Arquitetura
+* Banco de dados
+* API
+* Regras de negócio
+* ADRs
+* Estratégia de testes
+* Backlog
+* Roadmap
+
+### Documentação principal
+
+* [Visão do Produto](docs/visao-produto.md)
+* [Arquitetura](docs/arquitetura/)
+* [Banco de Dados](docs/banco/)
+* [API](docs/api/)
+* [ADRs](docs/adr/)
+* [Roadmap](docs/roadmap/)
+
+> A documentação de produto e planejamento também é mantida no Notion.
+
+---
+
+## 🔐 Segurança
+
+O projeto considera desde sua arquitetura inicial:
+
+* Separação de responsabilidades;
+* Controle de acesso;
+* Rastreabilidade de ações;
+* Isolamento entre tenants;
+* Proteção de dados;
+* Princípios aplicáveis da LGPD;
+* Verificação de vulnerabilidades de dependências.
+
+---
+
+## 💻 Desenvolvimento
+
+### Pré-requisitos
+
+* .NET 10 SDK
+* Docker Desktop
+* Git
+
+### Clonar
+
 ```bash
-dotnet list src/Velyra.slnx package --vulnerable --include-transitive
+git clone https://github.com/J-Caeta/Velyra-ERP.git
+cd Velyra-ERP
+```
+
+### Restaurar
+
+```bash
+dotnet restore src/Velyra.slnx
+```
+
+### Compilar
+
+```bash
+dotnet build src/Velyra.slnx
+```
+
+### Executar testes
+
+```bash
+dotnet test src/Velyra.slnx
 ```
 
 ---
 
-# 📚 Documentação
+## 📐 Qualidade
 
-Toda documentação do projeto está organizada no Notion.
+O projeto adota como princípios:
 
-- Arquitetura
-- Modelagem de Dados
-- Endpoints
-- Roadmap
-- Sprint Planning
-- Backlog
-- ADRs
-
----
-
-# 🛣 Roadmap
-
-## Fundação
-
-- [x] Arquitetura
-- [x] Modelagem de Dados
-- [x] Documentação
-- [ ] Banco SQL Server
-- [ ] Entity Framework
-- [ ] API Base
-
-## Core
-
-- [ ] Empresa
-- [ ] Usuários
-- [ ] Perfis
-- [ ] Permissões
-
-## CRM
-
-- [ ] Clientes
-- [ ] Contratos
-- [ ] Planos
-
-## Financeiro
-
-- [ ] Cobranças
-- [ ] Pagamentos
-- [ ] Categorias
-- [ ] Centro de Custos
-
-## Segurança
-
-- [ ] JWT
-- [ ] Refresh Token
-- [ ] Auditoria
-
-## Analytics
-
-- [ ] Views SQL
-- [ ] KPIs
-- [ ] Dashboard Looker Studio
+* Código organizado por responsabilidade;
+* Testes automatizados;
+* Integração contínua;
+* Validação de persistência com banco real;
+* Documentação das decisões arquiteturais;
+* Evolução incremental.
 
 ---
 
-# 🤝 Contribuição
+## 📌 Status do projeto
 
-O desenvolvimento segue uma abordagem incremental.
+**Velyra ERP — V1 em desenvolvimento**
 
-Toda funcionalidade deve:
+A Sprint 2 foi concluída com a fundação de persistência e testes automatizados validada.
 
-- possuir documentação;
-- respeitar a arquitetura definida;
-- seguir as convenções do projeto;
-- possuir critérios de aceite;
-- ser revisada antes da integração.
+O próximo ciclo será iniciado após a revisão da documentação, arquitetura e roadmap.
 
 ---
 
-# 📄 Licença
+## 👨‍💻 Autor
 
-Este projeto está licenciado sob a licença MIT.
+**Jhonata Caetano**
 
----
-
-<div align="center">
-
-### Desenvolvido com .NET, SQL Server e React.
-
-**Velyra ERP — Onde gestão, dados e tecnologia trabalham juntos.**
-
-</div>
+Desenvolvedor FullStack Jr. e estudante de Análise e Desenvolvimento de Sistemas.
