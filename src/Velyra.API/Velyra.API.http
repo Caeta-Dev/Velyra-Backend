@@ -1,6 +1,49 @@
 @Velyra.Api_HostAddress = http://localhost:5282
+@tenantId = 11111111-1111-1111-1111-111111111111
 
-GET {{Velyra.Api_HostAddress}}/weatherforecast/
+### 1. Health check / Raiz da API
+GET {{Velyra.Api_HostAddress}}/
+Accept: text/plain
+
+###
+
+### 2. Listar alunos (com paginação e filtros)
+GET {{Velyra.Api_HostAddress}}/alunos?pageNumber=1&pageSize=100
+X-Tenant-Id: {{tenantId}}
 Accept: application/json
 
 ###
+
+### 3. Cadastrar novo aluno
+# @name createAluno
+POST {{Velyra.Api_HostAddress}}/alunos
+X-Tenant-Id: {{tenantId}}
+Content-Type: application/json
+
+{
+  "nome": "Carlos Silva",
+  "email": "carlos.silva@exemplo.com",
+  "cpf": "05391510929",
+  "dataNascimento": "1995-05-15"
+}
+
+###
+
+### 4. Atualizar status do aluno para 'Inativo' ou 'Ativo'
+# Substitua pelo ID retornado no cadastro
+@alunoId = {{createAluno.response.body.id}}
+
+PUT {{Velyra.Api_HostAddress}}/alunos/{{alunoId}}/status
+X-Tenant-Id: {{tenantId}}
+Content-Type: application/json
+
+{
+  "status": "Ativo"
+}
+
+###
+
+### 5. Testar validação de cabeçalho: Sem X-Tenant-Id (esperado: 403 Forbidden)
+GET {{Velyra.Api_HostAddress}}/alunos
+Accept: application/json
+
