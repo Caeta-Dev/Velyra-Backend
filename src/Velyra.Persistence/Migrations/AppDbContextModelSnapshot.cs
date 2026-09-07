@@ -131,6 +131,9 @@ namespace Velyra.Persistence.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
 
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<decimal>("Valor")
                         .HasColumnType("decimal(18,2)");
 
