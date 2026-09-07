@@ -1,8 +1,10 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
 using Velyra.Domain.Entities;
+using Velyra.Domain.Interfaces;
 using Velyra.Domain.Repositories;
 
 namespace Velyra.Persistence.Repositories;
@@ -10,20 +12,33 @@ namespace Velyra.Persistence.Repositories;
 public class PlanoRepository : IPlanoRepository
 {
     private readonly AppDbContext _context;
+    private readonly ITenantProvider _tenantProvider;
 
-    public PlanoRepository(AppDbContext context)
+    public PlanoRepository(
+        AppDbContext context,
+        ITenantProvider tenantProvider)
     {
         _context = context ?? throw new ArgumentNullException(nameof(context));
+        _tenantProvider = tenantProvider ?? throw new ArgumentNullException(nameof(tenantProvider));
     }
 
     public async Task<Plano?> GetByIdAsync(Guid id)
     {
-        return await _context.Planos.FindAsync(id);
+        var tenantId = _tenantProvider.GetTenantId();
+
+        return await _context.Planos
+            .FirstOrDefaultAsync(p =>
+                p.Id == id &&
+                p.TenantId == tenantId);
     }
 
     public async Task<IEnumerable<Plano>> GetAllAsync()
     {
-        return await _context.Planos.ToListAsync();
+        var tenantId = _tenantProvider.GetTenantId();
+
+        return await _context.Planos
+            .Where(p => p.TenantId == tenantId)
+            .ToListAsync();
     }
 
     public async Task AddAsync(Plano plano)
