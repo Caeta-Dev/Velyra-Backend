@@ -143,4 +143,86 @@ public class PlanoRepositoryTests : IClassFixture<DatabaseFixture>
 
         retrieved.Should().BeNull();
     }
+
+
+[Fact]
+public async Task PlanoRepository_GetById_ShouldNotReturnPlanoFromAnotherTenant()
+{
+    await using var context = _contextFactory.CreateContext();
+
+    var tenantA = new TestTenantProvider
+    {
+        TenantId = Guid.NewGuid()
+    };
+
+    var tenantB = new TestTenantProvider
+    {
+        TenantId = Guid.NewGuid()
+    };
+
+    var repositoryTenantA = new PlanoRepository(context, tenantA);
+
+    var plano = new Plano
+    {
+        Id = Guid.NewGuid(),
+        TenantId = tenantA.TenantId,
+        Nome = "Plano Tenant A",
+        Valor = 100m
+    };
+
+    await repositoryTenantA.AddAsync(plano);
+    await repositoryTenantA.SaveChangesAsync();
+
+    await using var assertContext = _contextFactory.CreateContext();
+    var repositoryTenantB = new PlanoRepository(assertContext, tenantB);
+
+    var result = await repositoryTenantB.GetByIdAsync(plano.Id);
+
+    result.Should().BeNull();
+}
+
+[Fact]
+public async Task PlanoRepository_GetAll_ShouldReturnOnlyPlansFromCurrentTenant()
+{
+    await using var context = _contextFactory.CreateContext();
+
+    var tenantA = new TestTenantProvider
+    {
+        TenantId = Guid.NewGuid()
+    };
+
+    var tenantB = new TestTenantProvider
+    {
+        TenantId = Guid.NewGuid()
+    };
+
+    var planoTenantA = new Plano
+    {
+        Id = Guid.NewGuid(),
+        TenantId = tenantA.TenantId,
+        Nome = "Plano Tenant A",
+        Valor = 100m
+    };
+
+    var planoTenantB = new Plano
+    {
+        Id = Guid.NewGuid(),
+        TenantId = tenantB.TenantId,
+        Nome = "Plano Tenant B",
+        Valor = 200m
+    };
+
+    context.Planos.Add(planoTenantA);
+    context.Planos.Add(planoTenantB);
+    await context.SaveChangesAsync();
+
+    await using var assertContext = _contextFactory.CreateContext();
+    var repositoryTenantA = new PlanoRepository(assertContext, tenantA);
+
+    var result = (await repositoryTenantA.GetAllAsync()).ToList();
+
+    result.Should().Contain(p => p.Id == planoTenantA.Id);
+    result.Should().NotContain(p => p.Id == planoTenantB.Id);
+    result.Should().OnlyContain(p => p.TenantId == tenantA.TenantId);
+    }
 }
