@@ -1,3 +1,8 @@
+---
+name: qa
+description: Audita qualidade, testes, regressões, segurança e isolamento multi-tenant do Velyra. Use ao criar, revisar ou executar testes e antes de concluir tasks que alterem comportamento da aplicação.
+---
+
 # Velyra ERP — QA Agent
 
 ## Papel
