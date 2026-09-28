@@ -13,11 +13,14 @@ public class AppDbContext : DbContext
     public DbSet<Aluno> Alunos { get; set; } = null!;
     public DbSet<Plano> Planos { get; set; } = null!;
     public DbSet<Pagamento> Pagamentos { get; set; } = null!;
+    public DbSet<Usuario> Usuarios { get; set; } = null!;
+    public DbSet<RefreshToken> RefreshTokens { get; set; } = null!;
+    public DbSet<RegistroAuditoria> RegistrosAuditoria { get; set; } = null!;
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
-        
+
         // Exemplo de configuração adicional Fluent API (se necessário no futuro)
         modelBuilder.Entity<Aluno>()
             .HasOne(a => a.Plano)
@@ -81,5 +84,55 @@ public class AppDbContext : DbContext
             .Property(p => p.Acompanhamento)
             .HasMaxLength(100)
             .IsRequired(false);
+
+        modelBuilder.Entity<Usuario>()
+            .Property(u => u.TenantId)
+            .IsRequired();
+
+        modelBuilder.Entity<Usuario>()
+            .Property(u => u.Nome)
+            .HasMaxLength(150)
+            .IsRequired();
+
+        modelBuilder.Entity<Usuario>()
+            .Property(u => u.Email)
+            .HasMaxLength(150)
+            .IsRequired();
+
+        modelBuilder.Entity<Usuario>()
+            .Property(u => u.SenhaHash)
+            .HasMaxLength(500)
+            .IsRequired();
+
+        modelBuilder.Entity<Usuario>()
+            .HasIndex(u => u.Email)
+            .IsUnique();
+
+        modelBuilder.Entity<RefreshToken>()
+            .Property(r => r.TokenHash)
+            .HasMaxLength(500)
+            .IsRequired();
+
+        modelBuilder.Entity<RefreshToken>()
+            .HasOne(r => r.Usuario)
+            .WithMany(u => u.RefreshTokens)
+            .HasForeignKey(r => r.UsuarioId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        modelBuilder.Entity<RegistroAuditoria>()
+            .Property(r => r.TenantId)
+            .IsRequired();
+
+        modelBuilder.Entity<RegistroAuditoria>()
+            .Property(r => r.Recurso)
+            .HasMaxLength(100);
+
+        modelBuilder.Entity<RegistroAuditoria>()
+            .Property(r => r.OrigemHash)
+            .HasMaxLength(500);
+
+        modelBuilder.Entity<RegistroAuditoria>()
+            .Property(r => r.CorrelacaoId)
+            .HasMaxLength(100);
     }
 }
