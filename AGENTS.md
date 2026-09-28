@@ -124,6 +124,17 @@ sem autorização explícita.
 
 Antes de sugerir um commit, verifique o diff e os testes relevantes.
 
+## Skills obrigatórias
+
+Quando a tarefa envolver criação, alteração, revisão ou execução de testes,
+use a skill `$qa`.
+
+Antes de considerar uma task tecnicamente concluída, use `$qa` para verificar
+os critérios de aceite, os testes relevantes e possíveis regressões.
+
+Quando uma alteração envolver autenticação, autorização ou isolamento
+multi-tenant, use `$qa` antes de concluir a implementação.
+
 ## Princípio de trabalho
 
 O objetivo do agente não é produzir a maior quantidade possível de código.
