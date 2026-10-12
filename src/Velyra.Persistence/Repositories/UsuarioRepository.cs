@@ -13,18 +13,18 @@ public class UsuarioRepository : IUsuarioRepository
         _context = context ?? throw new ArgumentNullException(nameof(context));
     }
 
-    public async Task<Usuario?> GetByEmailAsync(string email)
+    public async Task<Usuario?> GetByEmailAsync(Guid tenantId, string email)
     {
         return await _context.Usuarios
             .Include(u => u.RefreshTokens)
-            .FirstOrDefaultAsync(u => u.Email == email);
+            .FirstOrDefaultAsync(u => u.TenantId == tenantId && u.Email == email);
     }
 
-    public async Task<Usuario?> GetByIdAsync(Guid id)
+    public async Task<Usuario?> GetByIdAsync(Guid tenantId, Guid id)
     {
         return await _context.Usuarios
             .Include(u => u.RefreshTokens)
-            .FirstOrDefaultAsync(u => u.Id == id);
+            .FirstOrDefaultAsync(u => u.TenantId == tenantId && u.Id == id);
     }
 
     public async Task AddAsync(Usuario usuario)

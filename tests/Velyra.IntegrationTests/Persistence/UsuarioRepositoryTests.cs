@@ -38,7 +38,7 @@ public class UsuarioRepositoryTests : IClassFixture<DatabaseFixture>
         await using var assertContext = _contextFactory.CreateContext();
         var assertRepository = new UsuarioRepository(assertContext);
 
-        var retrieved = await assertRepository.GetByEmailAsync(usuario.Email);
+        var retrieved = await assertRepository.GetByEmailAsync(usuario.TenantId, usuario.Email);
 
         retrieved.Should().NotBeNull();
         retrieved!.Id.Should().Be(usuario.Id);
@@ -77,7 +77,7 @@ public class UsuarioRepositoryTests : IClassFixture<DatabaseFixture>
         await using var assertContext = _contextFactory.CreateContext();
         var assertRepository = new UsuarioRepository(assertContext);
 
-        var retrieved = await assertRepository.GetByEmailAsync(usuario.Email);
+        var retrieved = await assertRepository.GetByEmailAsync(usuario.TenantId, usuario.Email);
 
         retrieved.Should().NotBeNull();
         retrieved!.RefreshTokens.Should().ContainSingle();
@@ -85,9 +85,13 @@ public class UsuarioRepositoryTests : IClassFixture<DatabaseFixture>
     }
 
     [Fact]
-    public async Task UsuarioRepository_Add_ShouldRejectDuplicateEmailAcrossTenants()
+    public async Task UsuarioRepository_Add_ShouldAllowSameEmailAcrossTenants()
     {
         var email = $"duplicado-{Guid.NewGuid()}@velyra.test";
+        var tenantAId = Guid.NewGuid();
+        var usuarioAId = Guid.NewGuid();
+        var tenantBId = Guid.NewGuid();
+        var usuarioBId = Guid.NewGuid();
 
         await using (var context = _contextFactory.CreateContext())
         {
@@ -95,8 +99,8 @@ public class UsuarioRepositoryTests : IClassFixture<DatabaseFixture>
 
             await repository.AddAsync(new Usuario
             {
-                Id = Guid.NewGuid(),
-                TenantId = Guid.NewGuid(),
+                Id = usuarioAId,
+                TenantId = tenantAId,
                 Nome = "Usuario Tenant A",
                 Email = email,
                 SenhaHash = "hash-a"
@@ -110,15 +114,65 @@ public class UsuarioRepositoryTests : IClassFixture<DatabaseFixture>
 
         await duplicateRepository.AddAsync(new Usuario
         {
-            Id = Guid.NewGuid(),
-            TenantId = Guid.NewGuid(),
+            Id = usuarioBId,
+            TenantId = tenantBId,
             Nome = "Usuario Tenant B",
             Email = email,
             SenhaHash = "hash-b"
         });
 
-        var act = async () => await duplicateRepository.SaveChangesAsync();
+        await duplicateRepository.SaveChangesAsync();
 
+        await using var readContext = _contextFactory.CreateContext();
+        var readRepository = new UsuarioRepository(readContext);
+        (await readRepository.GetByEmailAsync(tenantAId, email))!.Id.Should().Be(usuarioAId);
+        (await readRepository.GetByEmailAsync(tenantBId, email))!.Id.Should().Be(usuarioBId);
+    }
+
+    [Fact]
+    public async Task UsuarioRepository_Add_ShouldRejectDuplicateEmailWithinTenant()
+    {
+        var tenantId = Guid.NewGuid();
+        var email = $"duplicado-{Guid.NewGuid()}@velyra.test";
+
+        await using var context = _contextFactory.CreateContext();
+        context.Usuarios.Add(new Usuario
+        {
+            Id = Guid.NewGuid(), TenantId = tenantId, Nome = "Primeiro",
+            Email = email, SenhaHash = "hash-a"
+        });
+        await context.SaveChangesAsync();
+
+        await using var duplicateContext = _contextFactory.CreateContext();
+        duplicateContext.Usuarios.Add(new Usuario
+        {
+            Id = Guid.NewGuid(), TenantId = tenantId, Nome = "Segundo",
+            Email = email, SenhaHash = "hash-b"
+        });
+
+        var act = async () => await duplicateContext.SaveChangesAsync();
         await act.Should().ThrowAsync<DbUpdateException>();
+    }
+
+    [Fact]
+    public async Task UsuarioRepository_Reads_ShouldNotReturnUserFromAnotherTenant()
+    {
+        var usuario = new Usuario
+        {
+            Id = Guid.NewGuid(), TenantId = Guid.NewGuid(), Nome = "Privado",
+            Email = $"privado-{Guid.NewGuid()}@velyra.test", SenhaHash = "hash"
+        };
+
+        await using var context = _contextFactory.CreateContext();
+        context.Usuarios.Add(usuario);
+        await context.SaveChangesAsync();
+
+        await using var readContext = _contextFactory.CreateContext();
+        var repository = new UsuarioRepository(readContext);
+        var outroTenant = Guid.NewGuid();
+
+        (await repository.GetByEmailAsync(outroTenant, usuario.Email)).Should().BeNull();
+        (await repository.GetByIdAsync(outroTenant, usuario.Id)).Should().BeNull();
+        (await repository.GetByEmailAsync(usuario.TenantId, usuario.Email))!.Id.Should().Be(usuario.Id);
     }
 }

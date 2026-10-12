@@ -11,20 +11,27 @@ public class AuthService : IAuthService
     private readonly IUsuarioRepository _usuarioRepository;
     private readonly IPasswordHasher _passwordHasher;
     private readonly ITokenService _tokenService;
+    private readonly ILoginTenantResolver _tenantResolver;
 
     public AuthService(
         IUsuarioRepository usuarioRepository,
         IPasswordHasher passwordHasher,
-        ITokenService tokenService)
+        ITokenService tokenService,
+        ILoginTenantResolver tenantResolver)
     {
         _usuarioRepository = usuarioRepository;
         _passwordHasher = passwordHasher;
         _tokenService = tokenService;
+        _tenantResolver = tenantResolver;
     }
 
     public async Task<LoginResponse> LoginAsync(LoginRequest request)
     {
-        var usuario = await _usuarioRepository.GetByEmailAsync(request.Email);
+        var tenantId = await _tenantResolver.ResolveTenantIdAsync();
+        if (tenantId is null)
+            throw new InvalidCredentialsException();
+
+        var usuario = await _usuarioRepository.GetByEmailAsync(tenantId.Value, request.Email);
 
         if (usuario is null || !usuario.Ativo)
             throw new InvalidCredentialsException();

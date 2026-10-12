@@ -15,12 +15,14 @@ public class AuthServiceTests
     private readonly IUsuarioRepository _usuarioRepositoryMock;
     private readonly IPasswordHasher _passwordHasherMock;
     private readonly ITokenService _tokenServiceMock;
+    private readonly ILoginTenantResolver _tenantResolverMock;
 
     public AuthServiceTests()
     {
         _usuarioRepositoryMock = Substitute.For<IUsuarioRepository>();
         _passwordHasherMock = Substitute.For<IPasswordHasher>();
         _tokenServiceMock = Substitute.For<ITokenService>();
+        _tenantResolverMock = Substitute.For<ILoginTenantResolver>();
     }
 
     [Fact]
@@ -43,12 +45,14 @@ public class AuthServiceTests
             Ativo = true
         };
 
+        _tenantResolverMock.ResolveTenantIdAsync().Returns(usuario.TenantId);
+
         var expiresAt = DateTime.UtcNow.AddMinutes(15);
 
         var refreshExpiresAt = DateTime.UtcNow.AddDays(7);
 
         _usuarioRepositoryMock
-            .GetByEmailAsync(request.Email)
+            .GetByEmailAsync(usuario.TenantId, request.Email)
             .Returns(usuario);
 
         _passwordHasherMock
@@ -70,7 +74,8 @@ public class AuthServiceTests
         var authService = new AuthService(
             _usuarioRepositoryMock,
             _passwordHasherMock,
-            _tokenServiceMock);
+            _tokenServiceMock,
+            _tenantResolverMock);
 
         // Act
         var result = await authService.LoginAsync(request);
@@ -105,8 +110,10 @@ public class AuthServiceTests
             Ativo = true
         };
 
+        _tenantResolverMock.ResolveTenantIdAsync().Returns(usuario.TenantId);
+
         _usuarioRepositoryMock
-            .GetByEmailAsync(request.Email)
+            .GetByEmailAsync(usuario.TenantId, request.Email)
             .Returns(usuario);
 
         _passwordHasherMock
@@ -116,7 +123,8 @@ public class AuthServiceTests
         var authService = new AuthService(
             _usuarioRepositoryMock,
             _passwordHasherMock,
-            _tokenServiceMock);
+            _tokenServiceMock,
+            _tenantResolverMock);
 
         // Act
         Func<Task> act = async () => await authService.LoginAsync(request);
@@ -148,14 +156,17 @@ public class AuthServiceTests
             Ativo = false
         };
 
+        _tenantResolverMock.ResolveTenantIdAsync().Returns(usuario.TenantId);
+
         _usuarioRepositoryMock
-            .GetByEmailAsync(request.Email)
+            .GetByEmailAsync(usuario.TenantId, request.Email)
             .Returns(usuario);
 
         var authService = new AuthService(
             _usuarioRepositoryMock,
             _passwordHasherMock,
-            _tokenServiceMock);
+            _tokenServiceMock,
+            _tenantResolverMock);
 
         // Act
         Func<Task> act = async () => await authService.LoginAsync(request);
@@ -181,14 +192,18 @@ public class AuthServiceTests
             Senha = "qualquer-senha"
         };
 
+        var tenantId = Guid.NewGuid();
+        _tenantResolverMock.ResolveTenantIdAsync().Returns(tenantId);
+
         _usuarioRepositoryMock
-            .GetByEmailAsync(request.Email)
+            .GetByEmailAsync(tenantId, request.Email)
             .Returns((Usuario?)null);
 
         var authService = new AuthService(
             _usuarioRepositoryMock,
             _passwordHasherMock,
-            _tokenServiceMock);
+            _tokenServiceMock,
+            _tenantResolverMock);
 
         // Act
         Func<Task> act = async () => await authService.LoginAsync(request);
@@ -204,6 +219,26 @@ public class AuthServiceTests
         _tokenServiceMock.DidNotReceiveWithAnyArgs()
             .GenerateAccessToken(default!);
 
+        await _usuarioRepositoryMock.DidNotReceive().SaveChangesAsync();
+    }
+
+    [Fact]
+    public async Task Login_WithoutResolvedTenant_ShouldRejectWithoutLookingUpUser()
+    {
+        var request = new LoginRequest { Email = "usuario@velyra.test", Senha = "senha" };
+        _tenantResolverMock.ResolveTenantIdAsync().Returns((Guid?)null);
+
+        var authService = new AuthService(
+            _usuarioRepositoryMock,
+            _passwordHasherMock,
+            _tokenServiceMock,
+            _tenantResolverMock);
+
+        var act = async () => await authService.LoginAsync(request);
+
+        await act.Should().ThrowAsync<InvalidCredentialsException>();
+        await _usuarioRepositoryMock.DidNotReceiveWithAnyArgs()
+            .GetByEmailAsync(default, default!);
         await _usuarioRepositoryMock.DidNotReceive().SaveChangesAsync();
     }
 }

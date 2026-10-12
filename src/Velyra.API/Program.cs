@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Velyra.Api.Middleware;
 using Velyra.Api.Providers;
 using Velyra.Application.Services;
+using Velyra.Application.Interfaces;
 using Velyra.Domain.Interfaces;
 using Velyra.Domain.Repositories;
 using Velyra.Persistence;
@@ -22,6 +23,8 @@ builder.Services.AddScoped<IPlanoRepository, PlanoRepository>();
 builder.Services.AddScoped<IAlunoService, AlunoService>();
 builder.Services.AddScoped<IPlanoService, PlanoService>();
 builder.Services.AddScoped<IUsuarioRepository, UsuarioRepository>();
+builder.Services.AddScoped<ITenantRepository, TenantRepository>();
+builder.Services.AddScoped<ILoginTenantResolver, SubdomainLoginTenantResolver>();
 
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 builder.Services.AddProblemDetails();

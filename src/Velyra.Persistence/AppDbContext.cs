@@ -16,6 +16,7 @@ public class AppDbContext : DbContext
     public DbSet<Usuario> Usuarios { get; set; } = null!;
     public DbSet<RefreshToken> RefreshTokens { get; set; } = null!;
     public DbSet<RegistroAuditoria> RegistrosAuditoria { get; set; } = null!;
+    public DbSet<Tenant> Tenants { get; set; } = null!;
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -105,7 +106,21 @@ public class AppDbContext : DbContext
             .IsRequired();
 
         modelBuilder.Entity<Usuario>()
-            .HasIndex(u => u.Email)
+            .HasIndex(u => new { u.TenantId, u.Email })
+            .IsUnique();
+
+        modelBuilder.Entity<Tenant>()
+            .Property(t => t.Nome)
+            .HasMaxLength(150)
+            .IsRequired();
+
+        modelBuilder.Entity<Tenant>()
+            .Property(t => t.Slug)
+            .HasMaxLength(63)
+            .IsRequired();
+
+        modelBuilder.Entity<Tenant>()
+            .HasIndex(t => t.Slug)
             .IsUnique();
 
         modelBuilder.Entity<RefreshToken>()
