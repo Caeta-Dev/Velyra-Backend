@@ -312,6 +312,21 @@ dotnet restore src/Velyra.slnx
 dotnet build src/Velyra.slnx
 ```
 
+### Autenticação local
+
+O login usa o host da academia, por exemplo `academia-vida.localhost`, e exige
+um tenant com esse slug e um usuário ativo com senha armazenada em hash. A chave
+de assinatura JWT não fica no repositório. No PowerShell, antes de iniciar a API:
+
+```powershell
+$env:Jwt__SigningKey = [Convert]::ToBase64String([System.Security.Cryptography.RandomNumberGenerator]::GetBytes(48))
+dotnet run --project src/Velyra.Api
+```
+
+Essa chave é temporária: reiniciar com outra chave invalida os tokens emitidos.
+Em produção, configure `Jwt__SigningKey` como segredo persistente, use HTTPS e
+garanta que o proxy confiável preserve o host original da academia.
+
 ### Executar testes
 
 ```bash

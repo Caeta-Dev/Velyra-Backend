@@ -1,5 +1,5 @@
-@Velyra.Api_HostAddress = http://localhost:5282
-@tenantId = 11111111-1111-1111-1111-111111111111
+@Velyra.Api_HostAddress = http://academia-vida.localhost:5282
+@accessToken = COLE_O_ACCESS_TOKEN_RETORNADO_PELO_LOGIN
 
 ### 1. Health check / Raiz da API
 GET {{Velyra.Api_HostAddress}}/
@@ -7,17 +7,28 @@ Accept: text/plain
 
 ###
 
-### 2. Listar alunos (com paginação e filtros)
+### 2. Login no host da academia (requer Jwt__SigningKey no ambiente)
+POST {{Velyra.Api_HostAddress}}/api/auth/login
+Content-Type: application/json
+
+{
+  "email": "usuario@exemplo.com",
+  "senha": "senha-do-usuario"
+}
+
+###
+
+### 3. Listar alunos (com paginação e filtros)
 GET {{Velyra.Api_HostAddress}}/alunos?pageNumber=1&pageSize=100
-X-Tenant-Id: {{tenantId}}
+Authorization: Bearer {{accessToken}}
 Accept: application/json
 
 ###
 
-### 3. Cadastrar novo aluno
+### 4. Cadastrar novo aluno
 # @name createAluno
 POST {{Velyra.Api_HostAddress}}/alunos
-X-Tenant-Id: {{tenantId}}
+Authorization: Bearer {{accessToken}}
 Content-Type: application/json
 
 {
@@ -29,12 +40,12 @@ Content-Type: application/json
 
 ###
 
-### 4. Atualizar status do aluno para 'Inativo' ou 'Ativo'
+### 5. Atualizar status do aluno para 'Inativo' ou 'Ativo'
 # Substitua pelo ID retornado no cadastro
 @alunoId = {{createAluno.response.body.id}}
 
 PUT {{Velyra.Api_HostAddress}}/alunos/{{alunoId}}/status
-X-Tenant-Id: {{tenantId}}
+Authorization: Bearer {{accessToken}}
 Content-Type: application/json
 
 {
@@ -43,7 +54,7 @@ Content-Type: application/json
 
 ###
 
-### 5. Testar validação de cabeçalho: Sem X-Tenant-Id (esperado: 403 Forbidden)
+### 6. Sem autenticação (esperado: 401 Unauthorized)
 GET {{Velyra.Api_HostAddress}}/alunos
 Accept: application/json
 

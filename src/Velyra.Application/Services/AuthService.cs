@@ -50,7 +50,6 @@ public class AuthService : IAuthService
 
         usuario.RefreshTokens.Add(new RefreshToken
         {
-            Id = Guid.NewGuid(),
             UsuarioId = usuario.Id,
             TokenHash = refreshTokenHash,
             ExpiraEm = refreshTokenExpiresAt

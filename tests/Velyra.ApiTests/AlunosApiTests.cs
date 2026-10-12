@@ -39,8 +39,10 @@ public class AlunosApiTests : IClassFixture<WebApplicationFactory<Program>>, IAs
 
         _client = _factory.WithWebHostBuilder(builder =>
         {
+            ApiTestAuth.ConfigureJwt(builder);
             builder.ConfigureServices(services =>
             {
+                ApiTestAuth.UseGuidHostResolver(services);
                 var descriptor = services.SingleOrDefault(
                     d => d.ServiceType == typeof(DbContextOptions<AppDbContext>));
 
@@ -70,7 +72,7 @@ public class AlunosApiTests : IClassFixture<WebApplicationFactory<Program>>, IAs
     }
 
     [Fact]
-    public async Task Request_WithoutTenantHeader_ShouldReturn403Forbidden()
+    public async Task Request_WithoutAuthentication_ShouldReturn401Unauthorized()
     {
         // Arrange
         var request = new HttpRequestMessage(HttpMethod.Get, "/alunos");
@@ -79,21 +81,21 @@ public class AlunosApiTests : IClassFixture<WebApplicationFactory<Program>>, IAs
         var response = await _client.SendAsync(request);
 
         // Assert
-        response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
     }
 
     [Fact]
-    public async Task Request_WithInvalidTenantHeader_ShouldReturn400BadRequest()
+    public async Task Request_WithInvalidToken_ShouldReturn401Unauthorized()
     {
         // Arrange
         var request = new HttpRequestMessage(HttpMethod.Get, "/alunos");
-        request.Headers.Add("X-Tenant-Id", "not-a-guid");
+        request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", "invalid-token");
 
         // Act
         var response = await _client.SendAsync(request);
 
         // Assert
-        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
     }
 
     [Fact]
@@ -104,8 +106,7 @@ public class AlunosApiTests : IClassFixture<WebApplicationFactory<Program>>, IAs
         var tenantB = Guid.NewGuid();
 
         // Salvar aluno no tenant A
-        var reqA = new HttpRequestMessage(HttpMethod.Post, "/alunos");
-        reqA.Headers.Add("X-Tenant-Id", tenantA.ToString());
+        var reqA = ApiTestAuth.Request(HttpMethod.Post, "/alunos", tenantA);
         reqA.Content = JsonContent.Create(new CreateAlunoDto
         {
             Nome = "Aluno Tenant A",
@@ -115,8 +116,7 @@ public class AlunosApiTests : IClassFixture<WebApplicationFactory<Program>>, IAs
         });
 
         // Salvar aluno no tenant B
-        var reqB = new HttpRequestMessage(HttpMethod.Post, "/alunos");
-        reqB.Headers.Add("X-Tenant-Id", tenantB.ToString());
+        var reqB = ApiTestAuth.Request(HttpMethod.Post, "/alunos", tenantB);
         reqB.Content = JsonContent.Create(new CreateAlunoDto
         {
             Nome = "Aluno Tenant B",
@@ -132,8 +132,7 @@ public class AlunosApiTests : IClassFixture<WebApplicationFactory<Program>>, IAs
         respB.StatusCode.Should().Be(HttpStatusCode.Created);
 
         // Act - Consultar apenas tenant A
-        var queryReq = new HttpRequestMessage(HttpMethod.Get, "/alunos?pageNumber=1&pageSize=10");
-        queryReq.Headers.Add("X-Tenant-Id", tenantA.ToString());
+        var queryReq = ApiTestAuth.Request(HttpMethod.Get, "/alunos?pageNumber=1&pageSize=10", tenantA);
         
         var queryResp = await _client.SendAsync(queryReq);
 
@@ -153,8 +152,7 @@ public class AlunosApiTests : IClassFixture<WebApplicationFactory<Program>>, IAs
         var tenant = Guid.NewGuid();
         var cpfShared = "05391510929";
 
-        var req1 = new HttpRequestMessage(HttpMethod.Post, "/alunos");
-        req1.Headers.Add("X-Tenant-Id", tenant.ToString());
+        var req1 = ApiTestAuth.Request(HttpMethod.Post, "/alunos", tenant);
         req1.Content = JsonContent.Create(new CreateAlunoDto
         {
             Nome = "Primeiro Aluno",
@@ -163,8 +161,7 @@ public class AlunosApiTests : IClassFixture<WebApplicationFactory<Program>>, IAs
             DataNascimento = new DateOnly(2000, 1, 1)
         });
 
-        var req2 = new HttpRequestMessage(HttpMethod.Post, "/alunos");
-        req2.Headers.Add("X-Tenant-Id", tenant.ToString());
+        var req2 = ApiTestAuth.Request(HttpMethod.Post, "/alunos", tenant);
         req2.Content = JsonContent.Create(new CreateAlunoDto
         {
             Nome = "Segundo Aluno",
@@ -191,8 +188,7 @@ public class AlunosApiTests : IClassFixture<WebApplicationFactory<Program>>, IAs
         var tenantB = Guid.NewGuid();
         var cpfShared = "05391510929";
 
-        var reqA = new HttpRequestMessage(HttpMethod.Post, "/alunos");
-        reqA.Headers.Add("X-Tenant-Id", tenantA.ToString());
+        var reqA = ApiTestAuth.Request(HttpMethod.Post, "/alunos", tenantA);
         reqA.Content = JsonContent.Create(new CreateAlunoDto
         {
             Nome = "Aluno Tenant A",
@@ -201,8 +197,7 @@ public class AlunosApiTests : IClassFixture<WebApplicationFactory<Program>>, IAs
             DataNascimento = new DateOnly(2000, 1, 1)
         });
 
-        var reqB = new HttpRequestMessage(HttpMethod.Post, "/alunos");
-        reqB.Headers.Add("X-Tenant-Id", tenantB.ToString());
+        var reqB = ApiTestAuth.Request(HttpMethod.Post, "/alunos", tenantB);
         reqB.Content = JsonContent.Create(new CreateAlunoDto
         {
             Nome = "Aluno Tenant B",
@@ -225,8 +220,7 @@ public class AlunosApiTests : IClassFixture<WebApplicationFactory<Program>>, IAs
     {
         // Arrange
         var tenant = Guid.NewGuid();
-        var req = new HttpRequestMessage(HttpMethod.Post, "/alunos");
-        req.Headers.Add("X-Tenant-Id", tenant.ToString());
+        var req = ApiTestAuth.Request(HttpMethod.Post, "/alunos", tenant);
         req.Content = JsonContent.Create(new CreateAlunoDto
         {
             Nome = "Aluno Status",
@@ -239,8 +233,7 @@ public class AlunosApiTests : IClassFixture<WebApplicationFactory<Program>>, IAs
         var created = await resp.Content.ReadFromJsonAsync<AlunoDto>();
 
         // Act
-        var updateReq = new HttpRequestMessage(HttpMethod.Put, $"/alunos/{created!.Id}/status");
-        updateReq.Headers.Add("X-Tenant-Id", tenant.ToString());
+        var updateReq = ApiTestAuth.Request(HttpMethod.Put, $"/alunos/{created!.Id}/status", tenant);
         updateReq.Content = JsonContent.Create(new UpdateAlunoStatusDto { Status = "Inativo" });
 
         var updateResp = await _client.SendAsync(updateReq);
@@ -256,8 +249,7 @@ public class AlunosApiTests : IClassFixture<WebApplicationFactory<Program>>, IAs
         var tenantA = Guid.NewGuid();
         var tenantB = Guid.NewGuid();
 
-        var req = new HttpRequestMessage(HttpMethod.Post, "/alunos");
-        req.Headers.Add("X-Tenant-Id", tenantA.ToString());
+        var req = ApiTestAuth.Request(HttpMethod.Post, "/alunos", tenantA);
         req.Content = JsonContent.Create(new CreateAlunoDto
         {
             Nome = "Aluno Tenant A",
@@ -270,8 +262,7 @@ public class AlunosApiTests : IClassFixture<WebApplicationFactory<Program>>, IAs
         var created = await resp.Content.ReadFromJsonAsync<AlunoDto>();
 
         // Act - Tentar alterar com o tenant B
-        var updateReq = new HttpRequestMessage(HttpMethod.Put, $"/alunos/{created!.Id}/status");
-        updateReq.Headers.Add("X-Tenant-Id", tenantB.ToString());
+        var updateReq = ApiTestAuth.Request(HttpMethod.Put, $"/alunos/{created!.Id}/status", tenantB);
         updateReq.Content = JsonContent.Create(new UpdateAlunoStatusDto { Status = "Inativo" });
 
         var updateResp = await _client.SendAsync(updateReq);

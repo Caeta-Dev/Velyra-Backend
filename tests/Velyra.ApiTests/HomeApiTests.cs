@@ -12,7 +12,7 @@ public class HomeApiTests : IClassFixture<WebApplicationFactory<Program>>
     public HomeApiTests(WebApplicationFactory<Program> factory)
     {
         // Arrange
-        _client = factory.CreateClient();
+        _client = factory.WithWebHostBuilder(ApiTestAuth.ConfigureJwt).CreateClient();
     }
 
     [Fact]
