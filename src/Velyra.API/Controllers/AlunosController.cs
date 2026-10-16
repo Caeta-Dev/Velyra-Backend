@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Authorization;
 using System;
 using System.Threading.Tasks;
 using Velyra.Application.DTOs;
@@ -7,6 +8,7 @@ using Velyra.Application.Services;
 namespace Velyra.Api.Controllers;
 
 [ApiController]
+[Authorize]
 [Route("[controller]")]
 public class AlunosController : ControllerBase
 {

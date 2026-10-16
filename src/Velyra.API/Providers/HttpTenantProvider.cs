@@ -21,17 +21,14 @@ public class HttpTenantProvider : ITenantProvider
             throw new UnauthorizedAccessException("Contexto HTTP indisponível para determinar o tenant.");
         }
 
-        if (!httpContext.Request.Headers.TryGetValue("X-Tenant-Id", out var tenantIdValues) ||
-            string.IsNullOrWhiteSpace(tenantIdValues.ToString()))
+        if (httpContext.User.Identity?.IsAuthenticated != true)
         {
-            throw new UnauthorizedAccessException("O cabeçalho 'X-Tenant-Id' é obrigatório.");
+            throw new UnauthorizedAccessException("Autenticação necessária.");
         }
 
-        var tenantIdStr = tenantIdValues.ToString();
-
-        if (!Guid.TryParse(tenantIdStr, out var tenantId) || tenantId == Guid.Empty)
+        if (!Guid.TryParse(httpContext.User.FindFirst("tenant_id")?.Value, out var tenantId) || tenantId == Guid.Empty)
         {
-            throw new ArgumentException("O cabeçalho 'X-Tenant-Id' informado é inválido.");
+            throw new UnauthorizedAccessException("Tenant não identificado na credencial.");
         }
 
         return tenantId;

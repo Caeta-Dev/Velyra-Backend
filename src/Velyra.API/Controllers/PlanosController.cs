@@ -1,10 +1,12 @@
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Authorization;
 using Velyra.Application.DTOs;
 using Velyra.Application.Services;
 
 namespace Velyra.Api.Controllers;
 
 [ApiController]
+[Authorize]
 [Route("api/[controller]")]
 public class PlanosController : ControllerBase
 {
