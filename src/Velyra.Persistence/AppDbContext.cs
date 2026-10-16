@@ -49,6 +49,10 @@ public class AppDbContext : DbContext
             .IsRequired();
 
         modelBuilder.Entity<Plano>()
+            .Property(p => p.TenantId)
+            .IsRequired();
+
+        modelBuilder.Entity<Plano>()
             .Property(p => p.Nome)
             .HasMaxLength(100)
             .IsRequired();
