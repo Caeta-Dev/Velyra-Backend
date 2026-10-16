@@ -20,6 +20,12 @@ public class GlobalExceptionHandler : IExceptionHandler
 
         switch (exception)
         {
+            case InvalidCredentialsException:
+                problemDetails.Status = StatusCodes.Status401Unauthorized;
+                problemDetails.Title = "Credenciais inválidas";
+                problemDetails.Detail = exception.Message;
+                break;
+
             case ArgumentException or InvalidOperationException:
                 problemDetails.Status = StatusCodes.Status400BadRequest;
                 problemDetails.Title = "Requisição inválida";

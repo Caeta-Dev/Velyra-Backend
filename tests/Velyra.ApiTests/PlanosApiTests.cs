@@ -38,8 +38,10 @@ public class PlanosApiTests : IClassFixture<WebApplicationFactory<Program>>, IAs
 
         _client = _factory.WithWebHostBuilder(builder =>
         {
+            ApiTestAuth.ConfigureJwt(builder);
             builder.ConfigureServices(services =>
             {
+                ApiTestAuth.UseGuidHostResolver(services);
                 var descriptor = services.SingleOrDefault(
                     d => d.ServiceType == typeof(DbContextOptions<AppDbContext>));
 
@@ -69,22 +71,22 @@ public class PlanosApiTests : IClassFixture<WebApplicationFactory<Program>>, IAs
     }
 
     [Fact]
-    public async Task GetPlanos_WithoutTenantHeader_ShouldReturn403Forbidden()
+    public async Task GetPlanos_WithoutAuthentication_ShouldReturn401Unauthorized()
     {
         var response = await _client.GetAsync("/api/planos");
 
-        response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
     }
 
     [Fact]
-    public async Task GetPlanos_WithInvalidTenantHeader_ShouldReturn400BadRequest()
+    public async Task GetPlanos_WithInvalidToken_ShouldReturn401Unauthorized()
     {
         var request = new HttpRequestMessage(HttpMethod.Get, "/api/planos");
-        request.Headers.Add("X-Tenant-Id", "tenant-invalido");
+        request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", "invalid-token");
 
         var response = await _client.SendAsync(request);
 
-        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
     }
 
     [Fact]
@@ -92,8 +94,7 @@ public class PlanosApiTests : IClassFixture<WebApplicationFactory<Program>>, IAs
     {
         var tenantId = Guid.NewGuid();
 
-        var request = new HttpRequestMessage(HttpMethod.Post, "/api/planos");
-        request.Headers.Add("X-Tenant-Id", tenantId.ToString());
+        var request = ApiTestAuth.Request(HttpMethod.Post, "/api/planos", tenantId);
         request.Content = JsonContent.Create(new CreatePlanoDto
         {
             Nome = "Plano Muay Thai",
@@ -120,8 +121,7 @@ public class PlanosApiTests : IClassFixture<WebApplicationFactory<Program>>, IAs
     {
         var tenantId = Guid.NewGuid();
 
-        var request = new HttpRequestMessage(HttpMethod.Post, "/api/planos");
-        request.Headers.Add("X-Tenant-Id", tenantId.ToString());
+        var request = ApiTestAuth.Request(HttpMethod.Post, "/api/planos", tenantId);
         request.Content = JsonContent.Create(new CreatePlanoDto
         {
             Nome = "Plano Inválido",
@@ -141,8 +141,7 @@ public class PlanosApiTests : IClassFixture<WebApplicationFactory<Program>>, IAs
         var tenantA = Guid.NewGuid();
         var tenantB = Guid.NewGuid();
 
-        var reqA = new HttpRequestMessage(HttpMethod.Post, "/api/planos");
-        reqA.Headers.Add("X-Tenant-Id", tenantA.ToString());
+        var reqA = ApiTestAuth.Request(HttpMethod.Post, "/api/planos", tenantA);
         reqA.Content = JsonContent.Create(new CreatePlanoDto
         {
             Nome = "Plano Tenant A",
@@ -150,8 +149,7 @@ public class PlanosApiTests : IClassFixture<WebApplicationFactory<Program>>, IAs
             DuracaoMeses = 1
         });
 
-        var reqB = new HttpRequestMessage(HttpMethod.Post, "/api/planos");
-        reqB.Headers.Add("X-Tenant-Id", tenantB.ToString());
+        var reqB = ApiTestAuth.Request(HttpMethod.Post, "/api/planos", tenantB);
         reqB.Content = JsonContent.Create(new CreatePlanoDto
         {
             Nome = "Plano Tenant B",
@@ -165,8 +163,7 @@ public class PlanosApiTests : IClassFixture<WebApplicationFactory<Program>>, IAs
         respA.StatusCode.Should().Be(HttpStatusCode.Created);
         respB.StatusCode.Should().Be(HttpStatusCode.Created);
 
-        var query = new HttpRequestMessage(HttpMethod.Get, "/api/planos");
-        query.Headers.Add("X-Tenant-Id", tenantA.ToString());
+        var query = ApiTestAuth.Request(HttpMethod.Get, "/api/planos", tenantA);
 
         var response = await _client.SendAsync(query);
 
@@ -189,8 +186,7 @@ public class PlanosApiTests : IClassFixture<WebApplicationFactory<Program>>, IAs
         var tenantA = Guid.NewGuid();
         var tenantB = Guid.NewGuid();
 
-        var createRequest = new HttpRequestMessage(HttpMethod.Post, "/api/planos");
-        createRequest.Headers.Add("X-Tenant-Id", tenantA.ToString());
+        var createRequest = ApiTestAuth.Request(HttpMethod.Post, "/api/planos", tenantA);
         createRequest.Content = JsonContent.Create(new CreatePlanoDto
         {
             Nome = "Plano Privado A",
@@ -204,11 +200,7 @@ public class PlanosApiTests : IClassFixture<WebApplicationFactory<Program>>, IAs
 
         var plano = await createResponse.Content.ReadFromJsonAsync<PlanoDto>();
 
-        var request = new HttpRequestMessage(
-            HttpMethod.Get,
-            $"/api/planos/{plano!.Id}");
-
-        request.Headers.Add("X-Tenant-Id", tenantB.ToString());
+        var request = ApiTestAuth.Request(HttpMethod.Get, $"/api/planos/{plano!.Id}", tenantB);
 
         var response = await _client.SendAsync(request);
 
@@ -220,8 +212,7 @@ public class PlanosApiTests : IClassFixture<WebApplicationFactory<Program>>, IAs
     {
         var tenantId = Guid.NewGuid();
 
-        var createRequest = new HttpRequestMessage(HttpMethod.Post, "/api/planos");
-        createRequest.Headers.Add("X-Tenant-Id", tenantId.ToString());
+        var createRequest = ApiTestAuth.Request(HttpMethod.Post, "/api/planos", tenantId);
         createRequest.Content = JsonContent.Create(new CreatePlanoDto
         {
             Nome = "Plano Original",
@@ -233,11 +224,7 @@ public class PlanosApiTests : IClassFixture<WebApplicationFactory<Program>>, IAs
 
         var plano = await createResponse.Content.ReadFromJsonAsync<PlanoDto>();
 
-        var updateRequest = new HttpRequestMessage(
-            HttpMethod.Put,
-            $"/api/planos/{plano!.Id}");
-
-        updateRequest.Headers.Add("X-Tenant-Id", tenantId.ToString());
+        var updateRequest = ApiTestAuth.Request(HttpMethod.Put, $"/api/planos/{plano!.Id}", tenantId);
         updateRequest.Content = JsonContent.Create(new UpdatePlanoDto
         {
             Nome = "Plano Atualizado",
@@ -258,8 +245,7 @@ public class PlanosApiTests : IClassFixture<WebApplicationFactory<Program>>, IAs
         var tenantA = Guid.NewGuid();
         var tenantB = Guid.NewGuid();
 
-        var createRequest = new HttpRequestMessage(HttpMethod.Post, "/api/planos");
-        createRequest.Headers.Add("X-Tenant-Id", tenantA.ToString());
+        var createRequest = ApiTestAuth.Request(HttpMethod.Post, "/api/planos", tenantA);
         createRequest.Content = JsonContent.Create(new CreatePlanoDto
         {
             Nome = "Plano Tenant A",
@@ -271,11 +257,7 @@ public class PlanosApiTests : IClassFixture<WebApplicationFactory<Program>>, IAs
 
         var plano = await createResponse.Content.ReadFromJsonAsync<PlanoDto>();
 
-        var updateRequest = new HttpRequestMessage(
-            HttpMethod.Put,
-            $"/api/planos/{plano!.Id}");
-
-        updateRequest.Headers.Add("X-Tenant-Id", tenantB.ToString());
+        var updateRequest = ApiTestAuth.Request(HttpMethod.Put, $"/api/planos/{plano!.Id}", tenantB);
         updateRequest.Content = JsonContent.Create(new UpdatePlanoDto
         {
             Nome = "Tentativa indevida",
