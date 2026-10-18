@@ -6,7 +6,7 @@ services:
       - "1433:1433"
     environment:
       - ACCEPT_EULA=Y
-      - MSSQL_SA_PASSWORD=VelyraERP#2026!
+      - MSSQL_SA_PASSWORD=${MSSQL_SA_PASSWORD:?Defina MSSQL_SA_PASSWORD no ambiente antes de iniciar o banco}
     volumes:
       - sqlserver-data:/var/opt/mssql
 

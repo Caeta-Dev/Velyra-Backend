@@ -312,6 +312,11 @@ dotnet restore src/Velyra.slnx
 dotnet build src/Velyra.slnx
 ```
 
+### Configuração de conexão e credenciais
+
+Antes de iniciar o banco ou a API, siga [Configuração local](docs/configuracao-local.md).
+A conexão SQL e as senhas são fornecidas externamente.
+
 ### Autenticação local
 
 O login usa o host da academia, por exemplo `academia-vida.localhost`, e exige
