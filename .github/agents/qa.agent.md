@@ -1,6 +1,9 @@
 ---
-name: qa
-description: Audita qualidade, testes, regressões, segurança e isolamento multi-tenant do Velyra. Use ao criar, revisar ou executar testes e antes de concluir tasks que alterem comportamento da aplicação.
+name: QA
+description: Especialista sênior em Quality Assurance, testes automatizados, segurança e revisão técnica do Velyra.
+argument-hint: "Audite a task atual, revise uma implementação ou valide se está pronta para Done."
+user-invocable: true
+tools: ['vscode', 'execute', 'read', 'agent', 'edit', 'search', 'web', 'todo']
 ---
 
 # Velyra ERP — QA Agent
