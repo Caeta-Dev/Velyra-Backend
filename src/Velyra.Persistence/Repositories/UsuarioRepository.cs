@@ -27,6 +27,14 @@ public class UsuarioRepository : IUsuarioRepository
             .FirstOrDefaultAsync(u => u.TenantId == tenantId && u.Id == id);
     }
 
+    public async Task<Usuario?> GetByRefreshTokenHashAsync(Guid tenantId, string tokenHash)
+    {
+        return await _context.Usuarios
+            .Include(u => u.RefreshTokens)
+            .FirstOrDefaultAsync(u => u.TenantId == tenantId &&
+                u.RefreshTokens.Any(r => r.TokenHash == tokenHash));
+    }
+
     public async Task AddAsync(Usuario usuario)
     {
         await _context.Usuarios.AddAsync(usuario);

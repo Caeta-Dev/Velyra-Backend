@@ -17,4 +17,10 @@ public sealed class AuthController : ControllerBase
     {
         return Ok(await _authService.LoginAsync(request));
     }
+
+    [HttpPost("refresh")]
+    public async Task<ActionResult<LoginResponse>> Refresh([FromBody] RefreshTokenRequest request)
+    {
+        return Ok(await _authService.RefreshAsync(request));
+    }
 }

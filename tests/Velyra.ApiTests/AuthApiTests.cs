@@ -116,6 +116,107 @@ public sealed class AuthApiTests : IClassFixture<WebApplicationFactory<Program>>
         (await _client.SendAsync(request)).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
     }
 
+    [Fact]
+    public async Task Refresh_RotatesToken_RejectsReuse_AndRespectsHostTenant()
+    {
+        var tenantA = Guid.NewGuid();
+        var tenantB = Guid.NewGuid();
+        var usuarioId = Guid.NewGuid();
+        await using (var db = CreateDbContext())
+        {
+            var hasher = new PasswordHasher();
+            db.Tenants.AddRange(
+                new Tenant { Id = tenantA, Nome = "Academia A", Slug = "refresh-a" },
+                new Tenant { Id = tenantB, Nome = "Academia B", Slug = "refresh-b" });
+            db.Usuarios.Add(new Usuario
+            {
+                Id = usuarioId,
+                TenantId = tenantA,
+                Nome = "Usuario Refresh",
+                Email = "refresh@email.test",
+                SenhaHash = hasher.Hash("senha-refresh")
+            });
+            await db.SaveChangesAsync();
+        }
+
+        using var login = LoginRequest("refresh-a.localhost", "refresh@email.test", "senha-refresh");
+        var loginResponse = await _client.SendAsync(login);
+        var original = await loginResponse.Content.ReadFromJsonAsync<LoginResponse>();
+        original.Should().NotBeNull();
+
+        using var crossTenant = RefreshRequest("refresh-b.localhost", original!.RefreshToken);
+        (await _client.SendAsync(crossTenant)).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+
+        using var refresh = RefreshRequest("refresh-a.localhost", original.RefreshToken);
+        var refreshResponse = await _client.SendAsync(refresh);
+        refreshResponse.StatusCode.Should().Be(HttpStatusCode.OK);
+        var rotated = await refreshResponse.Content.ReadFromJsonAsync<LoginResponse>();
+        rotated.Should().NotBeNull();
+        rotated!.AccessToken.Should().NotBe(original.AccessToken);
+        rotated.RefreshToken.Should().NotBe(original.RefreshToken);
+
+        var tokenService = new Velyra.Api.Security.JwtTokenService(
+            new Velyra.Api.Security.JwtSettings(TestConfiguration()));
+        var originalHash = tokenService.HashRefreshToken(original.RefreshToken);
+        var rotatedHash = tokenService.HashRefreshToken(rotated.RefreshToken);
+        await using (var db = CreateDbContext())
+        {
+            var tokens = await db.RefreshTokens
+                .Where(r => r.UsuarioId == usuarioId)
+                .ToListAsync();
+            tokens.Should().HaveCount(2);
+            var revoked = tokens.Single(r => r.TokenHash == originalHash);
+            revoked.RevogadoEm.Should().NotBeNull();
+            revoked.SubstituidoPorTokenHash.Should().Be(rotatedHash);
+            tokens.Single(r => r.TokenHash == rotatedHash).EstaAtivo.Should().BeTrue();
+            tokens.Should().NotContain(r =>
+                r.TokenHash == original.RefreshToken || r.TokenHash == rotated.RefreshToken);
+        }
+
+        using var reuse = RefreshRequest("refresh-a.localhost", original.RefreshToken);
+        (await _client.SendAsync(reuse)).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+
+        using var authorized = AuthorizedRequest(
+            HttpMethod.Get,
+            "/api/planos",
+            "refresh-a.localhost",
+            rotated.AccessToken);
+        (await _client.SendAsync(authorized)).StatusCode.Should().Be(HttpStatusCode.OK);
+    }
+
+    [Fact]
+    public async Task ExpiredRefreshToken_IsRejected()
+    {
+        const string expiredToken = "expired-refresh-token";
+        var tenantId = Guid.NewGuid();
+        var tokenService = new Velyra.Api.Security.JwtTokenService(
+            new Velyra.Api.Security.JwtSettings(TestConfiguration()));
+        await using (var db = CreateDbContext())
+        {
+            db.Tenants.Add(new Tenant { Id = tenantId, Nome = "Academia Expirada", Slug = "refresh-expirada" });
+            db.Usuarios.Add(new Usuario
+            {
+                Id = Guid.NewGuid(),
+                TenantId = tenantId,
+                Nome = "Usuario Expirado",
+                Email = "expirado@email.test",
+                SenhaHash = new PasswordHasher().Hash("senha"),
+                RefreshTokens =
+                [
+                    new RefreshToken
+                    {
+                        TokenHash = tokenService.HashRefreshToken(expiredToken),
+                        ExpiraEm = DateTime.UtcNow.AddMinutes(-1)
+                    }
+                ]
+            });
+            await db.SaveChangesAsync();
+        }
+
+        using var request = RefreshRequest("refresh-expirada.localhost", expiredToken);
+        (await _client.SendAsync(request)).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+    }
+
     private AppDbContext CreateDbContext() => new(new DbContextOptionsBuilder<AppDbContext>()
         .UseSqlServer(_dbContainer.GetConnectionString()).Options);
 
@@ -124,6 +225,17 @@ public sealed class AuthApiTests : IClassFixture<WebApplicationFactory<Program>>
         var request = new HttpRequestMessage(HttpMethod.Post, "/api/auth/login");
         request.Headers.Host = host;
         request.Content = JsonContent.Create(new LoginRequest { Email = email, Senha = password });
+        return request;
+    }
+
+    private static HttpRequestMessage RefreshRequest(string host, string refreshToken)
+    {
+        var request = new HttpRequestMessage(HttpMethod.Post, "/api/auth/refresh");
+        request.Headers.Host = host;
+        request.Content = JsonContent.Create(new RefreshTokenRequest
+        {
+            RefreshToken = refreshToken
+        });
         return request;
     }
 
