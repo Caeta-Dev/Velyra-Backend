@@ -157,12 +157,128 @@ public class PagamentosApiTests
         consultado.DataPagamento.Should().BeNull();
     }
 
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-1)]
+    public async Task CreatePagamento_WithInvalidValue_ShouldReturn400AndNotPersist(
+        decimal valor)
+    {
+        var tenantId = Guid.NewGuid();
+        var aluno = new Aluno
+        {
+            Id = Guid.NewGuid(),
+            TenantId = tenantId,
+            Nome = "Aluno Valor Inválido",
+            Email = $"{Guid.NewGuid():N}@teste.com",
+            CPF = "52998224725",
+            DataNascimento = new DateOnly(1990, 1, 1),
+            Ativo = true
+        };
+
+        await using (var context = CreateContext())
+        {
+            context.Alunos.Add(aluno);
+            await context.SaveChangesAsync();
+        }
+
+        using var request = ApiTestAuth.Request(
+            HttpMethod.Post,
+            "/api/pagamentos",
+            tenantId);
+
+        request.Content = JsonContent.Create(new CreatePagamentoDto
+        {
+            AlunoId = aluno.Id,
+            Valor = valor,
+            DataVencimento = DateTime.UtcNow.Date.AddDays(10)
+        });
+
+        using var response = await _client.SendAsync(request);
+
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+
+        await using var assertContext = CreateContext();
+
+        var pagamentoFoiCriado = await assertContext.Pagamentos
+            .AnyAsync(p => p.AlunoId == aluno.Id);
+
+        pagamentoFoiCriado.Should().BeFalse();
+    }
+
     [Fact]
     public async Task GetPagamentos_WithoutAuthentication_ShouldReturn401Unauthorized()
     {
         using var response = await _client.GetAsync("/api/pagamentos");
 
         response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+    }
+
+    [Fact]
+    public async Task GetPagamentos_WithAuthentication_ShouldReturnOnlyCurrentTenantPagamentos()
+    {
+        var tenantA = Guid.NewGuid();
+        var tenantB = Guid.NewGuid();
+        var pagamentoTenantA = await CreatePendingPagamentoAsync(tenantA);
+        var pagamentoTenantB = await CreatePendingPagamentoAsync(tenantB);
+
+        using var request = ApiTestAuth.Request(
+            HttpMethod.Get,
+            "/api/pagamentos",
+            tenantA);
+
+        using var response = await _client.SendAsync(request);
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+
+        var pagamentos = await response.Content
+            .ReadFromJsonAsync<List<PagamentoDto>>();
+
+        pagamentos.Should().ContainSingle();
+        pagamentos![0].Id.Should().Be(pagamentoTenantA.Id);
+        pagamentos[0].Id.Should().NotBe(pagamentoTenantB.Id);
+    }
+
+    [Fact]
+    public async Task GetInadimplentes_ShouldReturnOnlyOverduePendingPagamentosFromCurrentTenant()
+    {
+        var tenantA = Guid.NewGuid();
+        var tenantB = Guid.NewGuid();
+        var dataHoje = DateTime.UtcNow.Date;
+
+        var vencidoTenantA = await CreatePagamentoAsync(
+            tenantA,
+            dataHoje.AddDays(-1),
+            StatusPagamento.Pendente);
+
+        await CreatePagamentoAsync(tenantA, dataHoje, StatusPagamento.Pendente);
+        await CreatePagamentoAsync(
+            tenantA,
+            dataHoje.AddDays(1),
+            StatusPagamento.Pendente);
+        await CreatePagamentoAsync(
+            tenantA,
+            dataHoje.AddDays(-1),
+            StatusPagamento.Pago);
+        await CreatePagamentoAsync(
+            tenantB,
+            dataHoje.AddDays(-1),
+            StatusPagamento.Pendente);
+
+        using var request = ApiTestAuth.Request(
+            HttpMethod.Get,
+            "/api/pagamentos/inadimplentes",
+            tenantA);
+
+        using var response = await _client.SendAsync(request);
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+
+        var pagamentos = await response.Content
+            .ReadFromJsonAsync<List<PagamentoDto>>();
+
+        pagamentos.Should().ContainSingle();
+        pagamentos![0].Id.Should().Be(vencidoTenantA.Id);
+        pagamentos[0].Status.Should().Be(StatusPagamento.Atrasado);
     }
 
     [Fact]
@@ -333,13 +449,24 @@ public class PagamentosApiTests
 
     private async Task<Pagamento> CreatePendingPagamentoAsync(Guid tenantId)
     {
+        return await CreatePagamentoAsync(
+            tenantId,
+            DateTime.UtcNow.Date.AddDays(10),
+            StatusPagamento.Pendente);
+    }
+
+    private async Task<Pagamento> CreatePagamentoAsync(
+        Guid tenantId,
+        DateTime dataVencimento,
+        string status)
+    {
         var aluno = new Aluno
         {
             Id = Guid.NewGuid(),
             TenantId = tenantId,
             Nome = "Aluno Baixa",
             Email = $"{Guid.NewGuid():N}@teste.com",
-            CPF = "52998224725",
+            CPF = Guid.NewGuid().ToString("N")[..11],
             DataNascimento = new DateOnly(1990, 1, 1),
             Ativo = true
         };
@@ -349,9 +476,13 @@ public class PagamentosApiTests
             Id = Guid.NewGuid(),
             AlunoId = aluno.Id,
             Valor = 150m,
-            DataVencimento = DateTime.UtcNow.Date.AddDays(10),
+            DataVencimento = dataVencimento,
             DataRegistro = DateTime.UtcNow,
-            Status = StatusPagamento.Pendente
+            Status = status,
+            DataPagamento = status == StatusPagamento.Pago
+                ? DateTime.UtcNow
+                : null,
+            MetodoPagamento = status == StatusPagamento.Pago ? "Pix" : null
         };
 
         await using var context = CreateContext();
