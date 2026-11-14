@@ -44,7 +44,7 @@ public class GlobalExceptionHandler : IExceptionHandler
                 problemDetails.Detail = exception.Message;
                 break;
 
-            case CpfDuplicateException:
+            case CpfDuplicateException or PagamentoJaPagoException:
                 problemDetails.Status = StatusCodes.Status409Conflict;
                 problemDetails.Title = "Conflito de dados";
                 problemDetails.Detail = exception.Message;

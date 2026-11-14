@@ -1,0 +1,374 @@
+using System.Net;
+using System.Net.Http.Json;
+using FluentAssertions;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Testcontainers.MsSql;
+using Velyra.Application.DTOs;
+using Velyra.Domain.Entities;
+using Velyra.Persistence;
+
+namespace Velyra.ApiTests;
+
+public class PagamentosApiTests
+    : IClassFixture<WebApplicationFactory<Program>>, IAsyncLifetime
+{
+    private readonly WebApplicationFactory<Program> _factory;
+
+    private readonly MsSqlContainer _dbContainer = new MsSqlBuilder()
+        .WithImage("mcr.microsoft.com/mssql/server:2022-latest")
+        .Build();
+
+    private WebApplicationFactory<Program> _testFactory = null!;
+    private HttpClient _client = null!;
+
+    public PagamentosApiTests(WebApplicationFactory<Program> factory)
+    {
+        _factory = factory;
+    }
+
+    public async Task InitializeAsync()
+    {
+        await _dbContainer.StartAsync();
+
+        _testFactory = _factory.WithWebHostBuilder(builder =>
+        {
+            ApiTestAuth.ConfigureJwt(builder);
+
+            builder.ConfigureServices(services =>
+            {
+                ApiTestAuth.UseGuidHostResolver(services);
+
+                var descriptor = services.SingleOrDefault(
+                    d => d.ServiceType ==
+                        typeof(DbContextOptions<AppDbContext>));
+
+                if (descriptor is not null)
+                    services.Remove(descriptor);
+
+                services.AddDbContext<AppDbContext>(options =>
+                    options.UseSqlServer(
+                        _dbContainer.GetConnectionString()));
+            });
+        });
+
+        _client = _testFactory.CreateClient();
+
+        await using var context = CreateContext();
+        await context.Database.MigrateAsync();
+    }
+
+    public async Task DisposeAsync()
+    {
+        _client?.Dispose();
+
+        if (_testFactory is not null)
+            await _testFactory.DisposeAsync();
+
+        await _dbContainer.DisposeAsync();
+    }
+
+    [Fact]
+    public async Task CreatePagamento_WithValidData_ShouldReturnCreatedAndPersistPendingPagamento()
+    {
+        var tenantId = Guid.NewGuid();
+
+        var aluno = new Aluno
+        {
+            Id = Guid.NewGuid(),
+            TenantId = tenantId,
+            Nome = "Aluno Pagamento",
+            Email = "aluno.pagamento@teste.com",
+            CPF = "52998224725",
+            DataNascimento = new DateOnly(1990, 1, 1),
+            Ativo = true
+        };
+
+        await using (var context = CreateContext())
+        {
+            context.Alunos.Add(aluno);
+            await context.SaveChangesAsync();
+        }
+
+        var vencimento = DateTime.UtcNow.Date.AddDays(10);
+
+        using var createRequest = ApiTestAuth.Request(
+            HttpMethod.Post,
+            "/api/pagamentos",
+            tenantId);
+
+        createRequest.Content = JsonContent.Create(
+            new CreatePagamentoDto
+            {
+                AlunoId = aluno.Id,
+                Valor = 150m,
+                DataVencimento = vencimento
+            });
+
+        using var createResponse =
+            await _client.SendAsync(createRequest);
+
+        createResponse.StatusCode.Should()
+            .Be(HttpStatusCode.Created);
+
+        var criado = await createResponse.Content
+            .ReadFromJsonAsync<PagamentoDto>();
+
+        criado.Should().NotBeNull();
+        criado!.Id.Should().NotBe(Guid.Empty);
+        criado.AlunoId.Should().Be(aluno.Id);
+        criado.AlunoNome.Should().Be(aluno.Nome);
+        criado.Valor.Should().Be(150m);
+        criado.DataVencimento.Should().Be(vencimento);
+        criado.Status.Should().Be(StatusPagamento.Pendente);
+        criado.DataPagamento.Should().BeNull();
+        criado.MetodoPagamento.Should().BeNull();
+
+        var location = createResponse.Headers.Location;
+
+        location.Should().NotBeNull();
+
+        var consultaPath = location!.IsAbsoluteUri
+            ? location.PathAndQuery
+            : location.OriginalString;
+
+        consultaPath.Should()
+            .Be($"/api/Pagamentos/{criado.Id}");
+
+        using var getRequest = ApiTestAuth.Request(
+            HttpMethod.Get,
+            consultaPath,
+            tenantId);
+
+        using var getResponse =
+            await _client.SendAsync(getRequest);
+
+        getResponse.StatusCode.Should().Be(HttpStatusCode.OK);
+
+        var consultado = await getResponse.Content
+            .ReadFromJsonAsync<PagamentoDto>();
+
+        consultado.Should().NotBeNull();
+        consultado!.Id.Should().Be(criado.Id);
+        consultado.AlunoId.Should().Be(aluno.Id);
+        consultado.Valor.Should().Be(150m);
+        consultado.Status.Should().Be(StatusPagamento.Pendente);
+        consultado.DataPagamento.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task GetPagamentos_WithoutAuthentication_ShouldReturn401Unauthorized()
+    {
+        using var response = await _client.GetAsync("/api/pagamentos");
+
+        response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+    }
+
+    [Fact]
+    public async Task GetPagamentoById_FromOtherTenant_ShouldReturn404NotFound()
+    {
+        var tenantA = Guid.NewGuid();
+        var tenantB = Guid.NewGuid();
+
+        var aluno = new Aluno
+        {
+            Id = Guid.NewGuid(),
+            TenantId = tenantA,
+            Nome = "Aluno Tenant A",
+            Email = "aluno.a@teste.com",
+            CPF = "52998224725",
+            DataNascimento = new DateOnly(1990, 1, 1),
+            Ativo = true
+        };
+
+        var pagamento = new Pagamento
+        {
+            Id = Guid.NewGuid(),
+            AlunoId = aluno.Id,
+            Valor = 150m,
+            DataVencimento = DateTime.UtcNow.Date.AddDays(10),
+            DataRegistro = DateTime.UtcNow,
+            Status = StatusPagamento.Pendente
+        };
+
+        await using (var context = CreateContext())
+        {
+            context.Alunos.Add(aluno);
+            context.Pagamentos.Add(pagamento);
+            await context.SaveChangesAsync();
+        }
+
+        using var request = ApiTestAuth.Request(
+            HttpMethod.Get,
+            $"/api/pagamentos/{pagamento.Id}",
+            tenantB);
+
+        using var response = await _client.SendAsync(request);
+
+        response.StatusCode.Should().Be(HttpStatusCode.NotFound);
+    }
+
+    [Fact]
+    public async Task CreatePagamento_ForAlunoFromOtherTenant_ShouldReturn404AndNotPersist()
+    {
+        var tenantA = Guid.NewGuid();
+        var tenantB = Guid.NewGuid();
+
+        var aluno = new Aluno
+        {
+            Id = Guid.NewGuid(),
+            TenantId = tenantA,
+            Nome = "Aluno Tenant A",
+            Email = "aluno.a@teste.com",
+            CPF = "52998224725",
+            DataNascimento = new DateOnly(1990, 1, 1),
+            Ativo = true
+        };
+
+        await using (var context = CreateContext())
+        {
+            context.Alunos.Add(aluno);
+            await context.SaveChangesAsync();
+        }
+
+        using var request = ApiTestAuth.Request(
+            HttpMethod.Post,
+            "/api/pagamentos",
+            tenantB);
+
+        request.Content = JsonContent.Create(new CreatePagamentoDto
+        {
+            AlunoId = aluno.Id,
+            Valor = 150m,
+            DataVencimento = DateTime.UtcNow.Date.AddDays(10)
+        });
+
+        using var response = await _client.SendAsync(request);
+
+        response.StatusCode.Should().Be(HttpStatusCode.NotFound);
+
+        await using var assertContext = CreateContext();
+
+        var pagamentoFoiCriado = await assertContext.Pagamentos
+            .AnyAsync(p => p.AlunoId == aluno.Id);
+
+        pagamentoFoiCriado.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task BaixarPagamento_WithPendingPagamento_ShouldReturn200AndPersistPago()
+    {
+        var tenantId = Guid.NewGuid();
+        var pagamento = await CreatePendingPagamentoAsync(tenantId);
+        var dataPagamento = new DateTime(
+            2026, 10, 25, 12, 0, 0, DateTimeKind.Utc);
+
+        using var request = ApiTestAuth.Request(
+            HttpMethod.Put,
+            $"/api/pagamentos/{pagamento.Id}/baixa",
+            tenantId);
+
+        request.Content = JsonContent.Create(new BaixaPagamentoDto
+        {
+            MetodoPagamento = "Pix",
+            DataPagamento = dataPagamento
+        });
+
+        using var response = await _client.SendAsync(request);
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+
+        var resultado = await response.Content
+            .ReadFromJsonAsync<PagamentoDto>();
+
+        resultado.Should().NotBeNull();
+        resultado!.Id.Should().Be(pagamento.Id);
+        resultado.Status.Should().Be(StatusPagamento.Pago);
+        resultado.MetodoPagamento.Should().Be("Pix");
+        resultado.DataPagamento.Should().Be(dataPagamento);
+
+        await using var context = CreateContext();
+
+        var salvo = await context.Pagamentos
+            .SingleAsync(p => p.Id == pagamento.Id);
+
+        salvo.Status.Should().Be(StatusPagamento.Pago);
+        salvo.MetodoPagamento.Should().Be("Pix");
+        salvo.DataPagamento.Should().Be(dataPagamento);
+    }
+
+    [Fact]
+    public async Task BaixarPagamento_FromOtherTenant_ShouldReturn404AndNotChangePagamento()
+    {
+        var tenantA = Guid.NewGuid();
+        var tenantB = Guid.NewGuid();
+        var pagamento = await CreatePendingPagamentoAsync(tenantA);
+
+        using var request = ApiTestAuth.Request(
+            HttpMethod.Put,
+            $"/api/pagamentos/{pagamento.Id}/baixa",
+            tenantB);
+
+        request.Content = JsonContent.Create(new BaixaPagamentoDto
+        {
+            MetodoPagamento = "Pix"
+        });
+
+        using var response = await _client.SendAsync(request);
+
+        response.StatusCode.Should().Be(HttpStatusCode.NotFound);
+
+        await using var context = CreateContext();
+
+        var salvo = await context.Pagamentos
+            .SingleAsync(p => p.Id == pagamento.Id);
+
+        salvo.Status.Should().Be(StatusPagamento.Pendente);
+        salvo.DataPagamento.Should().BeNull();
+        salvo.MetodoPagamento.Should().BeNull();
+        salvo.Valor.Should().Be(pagamento.Valor);
+        salvo.AlunoId.Should().Be(pagamento.AlunoId);
+    }
+
+    private async Task<Pagamento> CreatePendingPagamentoAsync(Guid tenantId)
+    {
+        var aluno = new Aluno
+        {
+            Id = Guid.NewGuid(),
+            TenantId = tenantId,
+            Nome = "Aluno Baixa",
+            Email = $"{Guid.NewGuid():N}@teste.com",
+            CPF = "52998224725",
+            DataNascimento = new DateOnly(1990, 1, 1),
+            Ativo = true
+        };
+
+        var pagamento = new Pagamento
+        {
+            Id = Guid.NewGuid(),
+            AlunoId = aluno.Id,
+            Valor = 150m,
+            DataVencimento = DateTime.UtcNow.Date.AddDays(10),
+            DataRegistro = DateTime.UtcNow,
+            Status = StatusPagamento.Pendente
+        };
+
+        await using var context = CreateContext();
+
+        context.Alunos.Add(aluno);
+        context.Pagamentos.Add(pagamento);
+        await context.SaveChangesAsync();
+
+        return pagamento;
+    }
+
+    private AppDbContext CreateContext()
+    {
+        var options = new DbContextOptionsBuilder<AppDbContext>()
+            .UseSqlServer(_dbContainer.GetConnectionString())
+            .Options;
+
+        return new AppDbContext(options);
+    }
+}
