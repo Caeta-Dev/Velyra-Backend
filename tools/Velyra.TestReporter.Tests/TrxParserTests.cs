@@ -52,6 +52,61 @@ public sealed class TrxParserTests : IDisposable
     }
 
     [Fact]
+    public void Parse_SanitizedLinuxDotnetTestFixtureWithoutRunUser_AcceptsRun()
+    {
+        WriteFixture("unit/unit.trx", "dotnet-test-linux.trx");
+
+        var summary = _parser.Parse(_directory);
+
+        Assert.Equal(3, summary.Total);
+        Assert.Equal(3, summary.Passed);
+        Assert.Contains(
+            summary.Tests,
+            test => test.Name == "SanitizedTests.SamplePass" &&
+                    test.SourceFile == "unit/unit.trx");
+    }
+
+    [Fact]
+    public void QualityGate_LinuxTrxWithoutRunUserStillRejectsMissingRequiredMetadata()
+    {
+        WriteFixture("unit/unit.trx", "dotnet-test-linux.trx");
+        var unitPath = GetSuitePath("unit/unit.trx");
+        var document = XDocument.Load(unitPath);
+        document.Root!.Attribute("name")!.Remove();
+        document.Save(unitPath);
+
+        var exitCode = RunGate("success", "success", "success");
+        var html = ReadReport();
+
+        Assert.Equal(2, exitCode);
+        Assert.Contains("QUALITY GATE: BLOCKED", html);
+        Assert.DoesNotContain("QUALITY GATE: PASS", html);
+        Assert.Contains(
+            "Atributo TRX obrigat&#243;rio ausente ou vazio: name",
+            html);
+    }
+
+    [Fact]
+    public void QualityGate_LinuxTrxWithoutRunUserStillRejectsMissingRunId()
+    {
+        WriteFixture("unit/unit.trx", "dotnet-test-linux.trx");
+        var unitPath = GetSuitePath("unit/unit.trx");
+        var document = XDocument.Load(unitPath);
+        document.Root!.Attribute("id")!.Remove();
+        document.Save(unitPath);
+
+        var exitCode = RunGate("success", "success", "success");
+        var html = ReadReport();
+
+        Assert.Equal(2, exitCode);
+        Assert.Contains("QUALITY GATE: BLOCKED", html);
+        Assert.DoesNotContain("QUALITY GATE: PASS", html);
+        Assert.Contains(
+            "Atributo TRX obrigat&#243;rio ausente ou vazio: id",
+            html);
+    }
+
+    [Fact]
     public void QualityGate_AllSuitesPassed_ReturnsPassExitCode()
     {
         var exitCode = RunGate("success", "success", "success");

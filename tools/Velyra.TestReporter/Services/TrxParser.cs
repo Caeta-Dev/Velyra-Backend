@@ -300,7 +300,6 @@ public sealed class TrxParser
 
         var runId = ParseGuid(RequiredAttribute(root, "id"), "TestRun.id");
         RequiredAttribute(root, "name");
-        RequiredAttribute(root, "runUser");
 
         var times = RequiredElement(root, "Times");
         var creation = ParseTimestamp(RequiredAttribute(times, "creation"), "Times.creation");
