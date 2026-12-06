@@ -113,6 +113,45 @@ public sealed class TrxParser
             Tests: tests);
     }
 
+    public TestRunSummary ParseReporterTests(string directory)
+    {
+        if (!Directory.Exists(directory))
+            throw new DirectoryNotFoundException(
+                $"Diretório TRX do Test Reporter não encontrado: {directory}");
+
+        var rootDirectory = Path.GetFullPath(directory);
+        var expectedFile = Path.GetFullPath(
+            Path.Combine(rootDirectory, "reporter-tests.trx"));
+        var trxFiles = Directory.GetFiles(
+            rootDirectory, "*.trx", SearchOption.AllDirectories);
+
+        if (trxFiles.Length != 1 ||
+            !string.Equals(
+                Path.GetFullPath(trxFiles[0]),
+                expectedFile,
+                StringComparison.OrdinalIgnoreCase))
+        {
+            throw new InvalidDataException(
+                "A evidência do Test Reporter deve conter somente reporter-tests.trx.");
+        }
+
+        var runStartedAt = ReadRunStart(rootDirectory);
+        var run = ParseRun(expectedFile, "reporter-tests.trx", runStartedAt);
+        var counts = CountTests(run.Tests);
+
+        if (counts.Total == 0)
+            throw new InvalidDataException(
+                "O TRX do Test Reporter não contém resultados de teste.");
+
+        return new TestRunSummary(
+            counts.Total,
+            counts.Passed,
+            counts.Failed,
+            counts.Skipped,
+            counts.Unknown,
+            run.Tests);
+    }
+
     public TestRunSummary ParsePartial(string directory)
     {
         if (!Directory.Exists(directory))

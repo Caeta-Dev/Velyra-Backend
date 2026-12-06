@@ -1,0 +1,262 @@
+name: Velyra - CI Geral
+
+on:
+  push:
+    branches:
+      - develop
+      - main
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-geral-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  ci:
+    name: Quality Gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+      DOTNET_NOLOGO: "true"
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+
+      - name: Preparar resultados isolados
+        id: results
+        shell: bash
+        run: |
+          results_dir="TestResults/${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          reporter_results_dir="ReporterTestResults/${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          mkdir -p "$results_dir"/{unit,integration,api} "$reporter_results_dir"
+          run_started_at="$(date -u +"%Y-%m-%dT%H:%M:%SZ")"
+          printf '%s\n' "$run_started_at" > "$results_dir/run-start-utc.txt"
+          printf '%s\n' "$run_started_at" > "$reporter_results_dir/run-start-utc.txt"
+          echo "results_dir=$results_dir" >> "$GITHUB_OUTPUT"
+          echo "reporter_results_dir=$reporter_results_dir" >> "$GITHUB_OUTPUT"
+
+      - name: Configurar .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+
+      - name: Verificar ambiente
+        run: |
+          dotnet --version
+          docker info || echo "::warning::Docker indisponível; as suítes que dependem de Testcontainers ainda serão executadas."
+
+      - name: Restore e build Release
+        id: build
+        run: |
+          dotnet restore src/Velyra.slnx
+          dotnet restore tools/Velyra.TestReporter/Velyra.TestReporter.csproj
+          dotnet restore tools/Velyra.TestReporter.Tests/Velyra.TestReporter.Tests.csproj
+          dotnet build src/Velyra.slnx --no-restore --configuration Release
+          dotnet build tools/Velyra.TestReporter/Velyra.TestReporter.csproj --no-restore --configuration Release
+          dotnet build tools/Velyra.TestReporter.Tests/Velyra.TestReporter.Tests.csproj --no-restore --configuration Release
+
+      - name: Auditar dependências NuGet (informativo)
+        id: nuget_audit
+        if: always() && steps.build.outcome == 'success'
+        continue-on-error: true
+        run: dotnet list src/Velyra.slnx package --vulnerable --include-transitive
+
+      - name: Testes do Test Reporter
+        id: reporter_tests
+        if: always() && steps.build.outcome == 'success'
+        continue-on-error: true
+        run: |
+          dotnet test tools/Velyra.TestReporter.Tests/Velyra.TestReporter.Tests.csproj \
+            --configuration Release \
+            --no-restore \
+            --no-build \
+            --logger "trx;LogFileName=reporter-tests.trx" \
+            --results-directory "${{ steps.results.outputs.reporter_results_dir }}"
+
+      - name: Testes unitários
+        id: unit
+        if: always() && steps.build.outcome == 'success'
+        continue-on-error: true
+        run: |
+          dotnet test tests/Velyra.UnitTests/Velyra.UnitTests.csproj \
+            --configuration Release \
+            --no-restore \
+            --no-build \
+            --collect "XPlat Code Coverage" \
+            --logger "trx;LogFileName=unit.trx" \
+            --results-directory "${{ steps.results.outputs.results_dir }}/unit"
+
+      - name: Testes de integração
+        id: integration
+        if: always() && steps.build.outcome == 'success'
+        continue-on-error: true
+        run: |
+          dotnet test tests/Velyra.IntegrationTests/Velyra.IntegrationTests.csproj \
+            --configuration Release \
+            --no-restore \
+            --no-build \
+            --collect "XPlat Code Coverage" \
+            --logger "trx;LogFileName=integration.trx" \
+            --results-directory "${{ steps.results.outputs.results_dir }}/integration"
+
+      - name: Testes de API
+        id: api
+        if: always() && steps.build.outcome == 'success'
+        continue-on-error: true
+        run: |
+          dotnet test tests/Velyra.ApiTests/Velyra.ApiTests.csproj \
+            --configuration Release \
+            --no-restore \
+            --no-build \
+            --collect "XPlat Code Coverage" \
+            --logger "trx;LogFileName=api.trx" \
+            --results-directory "${{ steps.results.outputs.results_dir }}/api"
+
+      - name: Gerar relatório HTML
+        id: report
+        if: always() && steps.build.outcome == 'success'
+        continue-on-error: true
+        env:
+          UNIT_OUTCOME: ${{ steps.unit.outcome }}
+          INTEGRATION_OUTCOME: ${{ steps.integration.outcome }}
+          API_OUTCOME: ${{ steps.api.outcome }}
+          REPORTER_TESTS_OUTCOME: ${{ steps.reporter_tests.outcome }}
+        run: |
+          dotnet run \
+            --project tools/Velyra.TestReporter/Velyra.TestReporter.csproj \
+            --configuration Release \
+            --no-build \
+            -- "${{ steps.results.outputs.results_dir }}" \
+            "${{ steps.results.outputs.results_dir }}/report.html" \
+            "$UNIT_OUTCOME" "$INTEGRATION_OUTCOME" "$API_OUTCOME" \
+            "$REPORTER_TESTS_OUTCOME" \
+            "${{ steps.results.outputs.reporter_results_dir }}"
+
+      - name: Registrar bloqueio quando build falhar
+        if: always() && steps.build.outcome != 'success'
+        env:
+          RESULTS_DIR: ${{ steps.results.outputs.results_dir }}
+        run: |
+          cat > "$RESULTS_DIR/report.html" <<'HTML'
+          <!DOCTYPE html>
+          <html lang="pt-BR">
+          <head><meta charset="UTF-8"><title>Velyra - CI Geral</title></head>
+          <body>
+            <h1>QUALITY GATE: BLOCKED</h1>
+            <p>Ambiente ou restore/build não ficou disponível; os resultados das suítes não estão disponíveis.</p>
+          </body>
+          </html>
+          HTML
+
+      - name: Garantir relatório HTML de evidências
+        if: always()
+        env:
+          RESULTS_DIR: ${{ steps.results.outputs.results_dir }}
+        run: |
+          report_path="$RESULTS_DIR/report.html"
+          if [[ ! -s "$report_path" ]]; then
+            cat > "$report_path" <<'HTML'
+            <!DOCTYPE html>
+            <html lang="pt-BR">
+            <head><meta charset="UTF-8"><title>Velyra - CI Geral</title></head>
+            <body>
+              <h1>QUALITY GATE: BLOCKED</h1>
+              <p>O relatório detalhado não pôde ser gerado; consulte os logs do workflow.</p>
+            </body>
+            </html>
+            HTML
+          fi
+
+      - name: Verificar evidências obrigatórias
+        id: evidence
+        if: always()
+        env:
+          RESULTS_DIR: ${{ steps.results.outputs.results_dir }}
+          REPORTER_RESULTS_DIR: ${{ steps.results.outputs.reporter_results_dir }}
+        shell: bash
+        run: |
+          missing=0
+          required_files=(
+            "$RESULTS_DIR/run-start-utc.txt"
+            "$RESULTS_DIR/unit/unit.trx"
+            "$RESULTS_DIR/integration/integration.trx"
+            "$RESULTS_DIR/api/api.trx"
+            "$RESULTS_DIR/report.html"
+            "$REPORTER_RESULTS_DIR/run-start-utc.txt"
+            "$REPORTER_RESULTS_DIR/reporter-tests.trx"
+          )
+
+          for file in "${required_files[@]}"; do
+            if [[ ! -s "$file" ]]; then
+              echo "::error::Evidência obrigatória ausente ou vazia: $file"
+              missing=1
+            fi
+          done
+
+          for suite in unit integration api; do
+            coverage_file="$(find "$RESULTS_DIR/$suite" -type f \
+              -name coverage.cobertura.xml -size +0c -print -quit)"
+            if [[ -z "$coverage_file" ]]; then
+              echo "::error::Evidência de cobertura ausente ou vazia para $suite."
+              missing=1
+            fi
+          done
+
+          exit "$missing"
+
+      - name: Publicar TRX, cobertura e relatório
+        id: artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: velyra-ci-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            ${{ steps.results.outputs.results_dir }}/**/*.trx
+            ${{ steps.results.outputs.results_dir }}/**/coverage.cobertura.xml
+            ${{ steps.results.outputs.results_dir }}/report.html
+            ${{ steps.results.outputs.results_dir }}/run-start-utc.txt
+            ${{ steps.results.outputs.reporter_results_dir }}/**/*.trx
+            ${{ steps.results.outputs.reporter_results_dir }}/run-start-utc.txt
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Quality Gate final
+        if: always()
+        env:
+          BUILD: ${{ steps.build.outcome }}
+          REPORTER_TESTS: ${{ steps.reporter_tests.outcome }}
+          UNIT: ${{ steps.unit.outcome }}
+          INTEGRATION: ${{ steps.integration.outcome }}
+          API: ${{ steps.api.outcome }}
+          REPORT: ${{ steps.report.outcome }}
+          EVIDENCE: ${{ steps.evidence.outcome }}
+          ARTIFACTS: ${{ steps.artifacts.outcome }}
+          NUGET_AUDIT: ${{ steps.nuget_audit.outcome }}
+        run: |
+          printf 'Build: %s\nReporter tests: %s\nUnit: %s\nIntegration: %s\nAPI: %s\nReport: %s\nEvidence: %s\nArtifacts: %s\nNuGet audit (informative): %s\n' \
+            "$BUILD" "$REPORTER_TESTS" "$UNIT" "$INTEGRATION" "$API" "$REPORT" \
+            "$EVIDENCE" "$ARTIFACTS" "$NUGET_AUDIT"
+          if [[ "$BUILD" != "success" ||
+                "$REPORTER_TESTS" != "success" ||
+                "$UNIT" != "success" ||
+                "$INTEGRATION" != "success" ||
+                "$API" != "success" ||
+                "$REPORT" != "success" ||
+                "$EVIDENCE" != "success" ||
+                "$ARTIFACTS" != "success" ]]; then
+            echo "::error::Quality Gate reprovado ou bloqueado; consulte os resultados e artifacts."
+            exit 1
+          fi
+          echo "Quality Gate aprovado."

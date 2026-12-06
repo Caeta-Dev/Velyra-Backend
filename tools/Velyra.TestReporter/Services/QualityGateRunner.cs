@@ -9,7 +9,9 @@ public sealed class QualityGateRunner(
     public int Run(
         string trxDirectory,
         string htmlPath,
-        IReadOnlyList<string> suiteOutcomes)
+        IReadOnlyList<string> suiteOutcomes,
+        string? reporterTestsOutcome = null,
+        string? reporterTestsTrxDirectory = null)
     {
         var summary = parser.ParsePartial(trxDirectory);
         var suiteNames = new[] { "unit", "integration", "api" };
@@ -26,6 +28,62 @@ public sealed class QualityGateRunner(
                 "Os resultados de execução das três suítes são obrigatórios.");
         }
 
+        TestRunSummary? reporterTests = null;
+        var reporterFailure = string.Equals(
+            reporterTestsOutcome,
+            "failure",
+            StringComparison.OrdinalIgnoreCase);
+
+        if (reporterTestsOutcome is not null)
+        {
+            if (string.IsNullOrWhiteSpace(reporterTestsTrxDirectory))
+            {
+                blockReasons.Add(
+                    "O diretório de evidências TRX do Test Reporter não foi fornecido.");
+            }
+            else
+            {
+                try
+                {
+                    reporterTests = parser.ParseReporterTests(
+                        reporterTestsTrxDirectory);
+                }
+                catch (Exception exception) when (
+                    exception is IOException or
+                    InvalidDataException or
+                    InvalidOperationException or
+                    System.Xml.XmlException or
+                    FormatException or
+                    UnauthorizedAccessException)
+                {
+                    blockReasons.Add(
+                        $"Evidência TRX do Test Reporter inválida: {exception.Message}");
+                }
+            }
+
+            if (!IsSuccessOutcome(reporterTestsOutcome) && !reporterFailure)
+            {
+                blockReasons.Add(string.Equals(
+                    reporterTestsOutcome,
+                    "skipped",
+                    StringComparison.OrdinalIgnoreCase)
+                        ? "A suíte de testes do Test Reporter não foi executada."
+                        : $"A suíte de testes do Test Reporter terminou com o estado '{reporterTestsOutcome}'.");
+            }
+
+            if (reporterTests is not null)
+            {
+                if (reporterTests.Failed > 0)
+                    reporterFailure = true;
+
+                if (reporterTests.Skipped > 0 || reporterTests.Unknown > 0)
+                {
+                    blockReasons.Add(
+                        "A evidência do Test Reporter contém resultados ignorados ou desconhecidos.");
+                }
+            }
+        }
+
         summary = summary with
         {
             Suites = suites,
@@ -37,7 +95,11 @@ public sealed class QualityGateRunner(
             htmlPath,
             suiteExecutionsSucceeded: suiteOutcomes.Count == suiteNames.Length &&
                                       suites.All(suite =>
-                                          suite.Status != QualityGateStatus.Blocked));
+                                          suite.Status != QualityGateStatus.Blocked),
+            blockedReason: reporterFailure
+                ? "A suíte de testes do Test Reporter falhou."
+                : null,
+            externalChecksFailed: reporterFailure);
 
         Console.WriteLine($"Relatório HTML: {Path.GetFullPath(htmlPath)}");
         Console.WriteLine("=== VELYRA TEST REPORTER ===");
@@ -53,6 +115,16 @@ public sealed class QualityGateRunner(
 
             if (!string.IsNullOrWhiteSpace(suite.Reason))
                 Console.WriteLine($"  Causa: {suite.Reason}");
+        }
+
+        if (reporterTests is not null)
+        {
+            Console.WriteLine(
+                $"Test Reporter: total={reporterTests.Total}, " +
+                $"aprovados={reporterTests.Passed}, " +
+                $"falhas={reporterTests.Failed}, " +
+                $"ignorados={reporterTests.Skipped}, " +
+                $"desconhecidos={reporterTests.Unknown}");
         }
 
         Console.WriteLine($"Total:        {summary.Total}");

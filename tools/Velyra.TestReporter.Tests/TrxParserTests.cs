@@ -116,6 +116,302 @@ public sealed class TrxParserTests : IDisposable
     }
 
     [Fact]
+    public void QualityGate_ReporterTestsFailure_CannotProducePass()
+    {
+        var reporterResultsDirectory =
+            WriteReporterEvidence("dotnet-test-failed.trx");
+        var runner = new QualityGateRunner(_parser, _reportGenerator);
+        var exitCode = runner.Run(
+            _directory,
+            Path.Combine(_directory, "report.html"),
+            ["success", "success", "success"],
+            reporterTestsOutcome: "failure",
+            reporterTestsTrxDirectory: reporterResultsDirectory);
+        var html = ReadReport();
+
+        Assert.Equal(1, exitCode);
+        Assert.Contains("QUALITY GATE: FAIL", html);
+        Assert.Contains("Test Reporter falhou", html);
+        Assert.DoesNotContain("QUALITY GATE: PASS", html);
+    }
+
+    [Fact]
+    public void QualityGate_ReporterTestsSkipped_BlocksGlobalGate()
+    {
+        var runner = new QualityGateRunner(_parser, _reportGenerator);
+        var exitCode = runner.Run(
+            _directory,
+            Path.Combine(_directory, "report.html"),
+            ["success", "success", "success"],
+            reporterTestsOutcome: "skipped",
+            reporterTestsTrxDirectory: Path.Combine(
+                _directory,
+                "missing-reporter-results"));
+        var html = ReadReport();
+
+        Assert.Equal(2, exitCode);
+        Assert.Contains("QUALITY GATE: BLOCKED", html);
+        Assert.Contains("Test Reporter n&#227;o foi executada", html);
+        Assert.DoesNotContain("QUALITY GATE: PASS", html);
+    }
+
+    [Fact]
+    public void QualityGate_ReporterTestsPassWithCurrentConsistentTrx_ReturnsPass()
+    {
+        var reporterResultsDirectory =
+            WriteReporterEvidence("dotnet-test-passed.trx");
+
+        var exitCode = RunGate(
+            "success",
+            "success",
+            "success",
+            "success",
+            reporterResultsDirectory);
+
+        Assert.Equal(0, exitCode);
+        Assert.Contains("QUALITY GATE: PASS", ReadReport());
+    }
+
+    [Fact]
+    public void QualityGate_ReporterTestsSuccessWithFailedResult_ReturnsFail()
+    {
+        var reporterResultsDirectory =
+            WriteReporterEvidence("dotnet-test-failed.trx");
+
+        var exitCode = RunGate(
+            "success",
+            "success",
+            "success",
+            "success",
+            reporterResultsDirectory);
+
+        Assert.Equal(1, exitCode);
+        Assert.Contains("QUALITY GATE: FAIL", ReadReport());
+        Assert.DoesNotContain("QUALITY GATE: PASS", ReadReport());
+    }
+
+    [Fact]
+    public void QualityGate_ReporterTestsSuccessWithoutTrx_BlocksGate()
+    {
+        var reporterResultsDirectory = CreateReporterResultsDirectory();
+
+        var exitCode = RunGate(
+            "success",
+            "success",
+            "success",
+            "success",
+            reporterResultsDirectory);
+
+        Assert.Equal(2, exitCode);
+        Assert.Contains("QUALITY GATE: BLOCKED", ReadReport());
+        Assert.DoesNotContain("QUALITY GATE: PASS", ReadReport());
+    }
+
+    [Fact]
+    public void QualityGate_ReporterTestsSuccessWithoutEvidenceDirectory_BlocksGate()
+    {
+        var exitCode = RunGate(
+            "success",
+            "success",
+            "success",
+            "success");
+
+        Assert.Equal(2, exitCode);
+        Assert.Contains("QUALITY GATE: BLOCKED", ReadReport());
+        Assert.DoesNotContain("QUALITY GATE: PASS", ReadReport());
+    }
+
+    [Fact]
+    public void QualityGate_ReporterTestsSuccessWithMalformedTrx_BlocksGate()
+    {
+        var reporterResultsDirectory =
+            WriteReporterEvidence("dotnet-test-passed.trx");
+        File.WriteAllText(
+            Path.Combine(reporterResultsDirectory, "reporter-tests.trx"),
+            "<TestRun");
+
+        var exitCode = RunGate(
+            "success",
+            "success",
+            "success",
+            "success",
+            reporterResultsDirectory);
+
+        Assert.Equal(2, exitCode);
+        Assert.Contains("QUALITY GATE: BLOCKED", ReadReport());
+        Assert.DoesNotContain("QUALITY GATE: PASS", ReadReport());
+    }
+
+    [Fact]
+    public void QualityGate_ReporterTestsSuccessWithZeroTests_BlocksGate()
+    {
+        var reporterResultsDirectory =
+            WriteReporterEvidence("dotnet-test-passed.trx");
+        var trxPath = Path.Combine(
+            reporterResultsDirectory,
+            "reporter-tests.trx");
+        var document = XDocument.Load(trxPath);
+        document.Descendants(TrxNamespace + "UnitTestResult").Remove();
+        document.Save(trxPath);
+
+        var exitCode = RunGate(
+            "success",
+            "success",
+            "success",
+            "success",
+            reporterResultsDirectory);
+
+        Assert.Equal(2, exitCode);
+        Assert.Contains("QUALITY GATE: BLOCKED", ReadReport());
+        Assert.DoesNotContain("QUALITY GATE: PASS", ReadReport());
+    }
+
+    [Fact]
+    public void QualityGate_ReporterTestsSuccessWithStaleTrx_BlocksGate()
+    {
+        var reporterResultsDirectory = WriteReporterEvidence(
+            "dotnet-test-passed.trx",
+            DateTimeOffset.Parse(
+                "2025-01-02T00:00:00Z",
+                CultureInfo.InvariantCulture));
+
+        var exitCode = RunGate(
+            "success",
+            "success",
+            "success",
+            "success",
+            reporterResultsDirectory);
+
+        Assert.Equal(2, exitCode);
+        Assert.Contains("QUALITY GATE: BLOCKED", ReadReport());
+        Assert.DoesNotContain("QUALITY GATE: PASS", ReadReport());
+    }
+
+    [Fact]
+    public void QualityGate_ReporterTestsSuccessWithoutRunStartMarker_BlocksGate()
+    {
+        var reporterResultsDirectory =
+            WriteReporterEvidence("dotnet-test-passed.trx");
+        File.Delete(Path.Combine(
+            reporterResultsDirectory,
+            "run-start-utc.txt"));
+
+        var exitCode = RunGate(
+            "success",
+            "success",
+            "success",
+            "success",
+            reporterResultsDirectory);
+
+        Assert.Equal(2, exitCode);
+        Assert.Contains("QUALITY GATE: BLOCKED", ReadReport());
+        Assert.DoesNotContain("QUALITY GATE: PASS", ReadReport());
+    }
+
+    [Fact]
+    public void QualityGate_ReporterTestsSuccessWithInconsistentCounters_BlocksGate()
+    {
+        var reporterResultsDirectory =
+            WriteReporterEvidence("dotnet-test-passed.trx");
+        var trxPath = Path.Combine(
+            reporterResultsDirectory,
+            "reporter-tests.trx");
+        var document = XDocument.Load(trxPath);
+        document.Descendants(TrxNamespace + "Counters")
+            .Single()
+            .SetAttributeValue("passed", "0");
+        document.Save(trxPath);
+
+        var exitCode = RunGate(
+            "success",
+            "success",
+            "success",
+            "success",
+            reporterResultsDirectory);
+
+        Assert.Equal(2, exitCode);
+        Assert.Contains("QUALITY GATE: BLOCKED", ReadReport());
+        Assert.DoesNotContain("QUALITY GATE: PASS", ReadReport());
+    }
+
+    [Fact]
+    public void QualityGate_ReporterTestsSuccessWithSkippedResults_BlocksGate()
+    {
+        var reporterResultsDirectory =
+            WriteReporterEvidence("dotnet-test-passed.trx");
+        var trxPath = Path.Combine(
+            reporterResultsDirectory,
+            "reporter-tests.trx");
+        var document = XDocument.Load(trxPath);
+        document.Descendants(TrxNamespace + "UnitTestResult")
+            .Single()
+            .SetAttributeValue("outcome", "NotExecuted");
+        var counters = document.Descendants(TrxNamespace + "Counters").Single();
+        counters.SetAttributeValue("executed", "0");
+        counters.SetAttributeValue("passed", "0");
+        counters.SetAttributeValue("notExecuted", "1");
+        document.Save(trxPath);
+
+        var exitCode = RunGate(
+            "success",
+            "success",
+            "success",
+            "success",
+            reporterResultsDirectory);
+
+        Assert.Equal(2, exitCode);
+        Assert.Contains("QUALITY GATE: BLOCKED", ReadReport());
+        Assert.DoesNotContain("QUALITY GATE: PASS", ReadReport());
+    }
+
+    [Fact]
+    public void QualityGate_ReporterTestsSuccessWithUnknownResults_BlocksGate()
+    {
+        var reporterResultsDirectory =
+            WriteReporterEvidence("dotnet-test-passed.trx");
+        var trxPath = Path.Combine(
+            reporterResultsDirectory,
+            "reporter-tests.trx");
+        var document = XDocument.Load(trxPath);
+        document.Descendants(TrxNamespace + "UnitTestResult")
+            .Single()
+            .SetAttributeValue("outcome", "Unexpected");
+        document.Save(trxPath);
+
+        var exitCode = RunGate(
+            "success",
+            "success",
+            "success",
+            "success",
+            reporterResultsDirectory);
+
+        Assert.Equal(2, exitCode);
+        Assert.Contains("QUALITY GATE: BLOCKED", ReadReport());
+        Assert.DoesNotContain("QUALITY GATE: PASS", ReadReport());
+    }
+
+    [Fact]
+    public void QualityGate_ReporterTestsSuccessWithExtraTrx_BlocksMixedEvidence()
+    {
+        var reporterResultsDirectory =
+            WriteReporterEvidence("dotnet-test-passed.trx");
+        File.Copy(
+            Path.Combine(reporterResultsDirectory, "reporter-tests.trx"),
+            Path.Combine(reporterResultsDirectory, "old-reporter-tests.trx"));
+
+        var exitCode = RunGate(
+            "success",
+            "success",
+            "success",
+            "success",
+            reporterResultsDirectory);
+
+        Assert.Equal(2, exitCode);
+        Assert.Contains("QUALITY GATE: BLOCKED", ReadReport());
+        Assert.DoesNotContain("QUALITY GATE: PASS", ReadReport());
+    }
+
+    [Fact]
     public void QualityGate_InvalidAndUnexecutedSuitesPreserveValidPartialResults()
     {
         WriteFixture("unit/unit.trx", "dotnet-test-passed.trx");
@@ -329,18 +625,25 @@ public sealed class TrxParserTests : IDisposable
     {
         if (Directory.Exists(_directory))
             Directory.Delete(_directory, recursive: true);
+
+        if (Directory.Exists(ReporterResultsDirectory))
+            Directory.Delete(ReporterResultsDirectory, recursive: true);
     }
 
     private int RunGate(
         string unitOutcome,
         string integrationOutcome,
-        string apiOutcome)
+        string apiOutcome,
+        string? reporterTestsOutcome = null,
+        string? reporterTestsTrxDirectory = null)
     {
         var runner = new QualityGateRunner(_parser, _reportGenerator);
         return runner.Run(
             _directory,
             Path.Combine(_directory, "report.html"),
-            [unitOutcome, integrationOutcome, apiOutcome]);
+            [unitOutcome, integrationOutcome, apiOutcome],
+            reporterTestsOutcome,
+            reporterTestsTrxDirectory);
     }
 
     private string ReadReport() =>
@@ -351,6 +654,35 @@ public sealed class TrxParserTests : IDisposable
         File.WriteAllText(
             Path.Combine(_directory, "run-start-utc.txt"),
             timestamp.ToString("O", CultureInfo.InvariantCulture));
+    }
+
+    private string CreateReporterResultsDirectory(
+        DateTimeOffset? runStartedAt = null)
+    {
+        var directory = ReporterResultsDirectory;
+        Directory.CreateDirectory(directory);
+        File.WriteAllText(
+            Path.Combine(directory, "run-start-utc.txt"),
+            (runStartedAt ?? DateTimeOffset.Parse(
+                "2025-01-01T10:00:00Z",
+                CultureInfo.InvariantCulture))
+            .ToString("O", CultureInfo.InvariantCulture));
+        return directory;
+    }
+
+    private string ReporterResultsDirectory =>
+        $"{_directory}-ReporterTestResults";
+
+    private string WriteReporterEvidence(
+        string fixtureName,
+        DateTimeOffset? runStartedAt = null)
+    {
+        var directory = CreateReporterResultsDirectory(runStartedAt);
+        File.Copy(
+            Path.Combine(AppContext.BaseDirectory, "Fixtures", fixtureName),
+            Path.Combine(directory, "reporter-tests.trx"),
+            overwrite: true);
+        return directory;
     }
 
     private void WriteAllSuites()

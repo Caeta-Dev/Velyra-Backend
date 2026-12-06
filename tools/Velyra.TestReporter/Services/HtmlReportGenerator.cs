@@ -11,7 +11,8 @@ public sealed class HtmlReportGenerator
         TestRunSummary summary,
         string outputPath,
         bool suiteExecutionsSucceeded = true,
-        string? blockedReason = null)
+        string? blockedReason = null,
+        bool externalChecksFailed = false)
     {
         var actualTotal = summary.Tests.Count;
         var actualPassed = summary.Tests.Count(test => test.Outcome == "Passed");
@@ -37,7 +38,7 @@ public sealed class HtmlReportGenerator
                      actualSkipped > 0 ||
                      actualUnknown > 0
             ? QualityGateStatus.Blocked
-            : actualFailed > 0
+            : actualFailed > 0 || externalChecksFailed
                 ? QualityGateStatus.Fail
                 : QualityGateStatus.Pass;
 
