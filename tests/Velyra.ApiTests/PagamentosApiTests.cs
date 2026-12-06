@@ -415,6 +415,50 @@ public class PagamentosApiTests
     }
 
     [Fact]
+    public async Task BaixarPagamento_WhenRepeated_ShouldReturn409AndPreserveFirstSettlement()
+    {
+        var tenantId = Guid.NewGuid();
+        var pagamento = await CreatePendingPagamentoAsync(tenantId);
+        var dataPagamentoOriginal = new DateTime(
+            2026, 10, 25, 12, 0, 0, DateTimeKind.Utc);
+
+        using var firstRequest = ApiTestAuth.Request(
+            HttpMethod.Put,
+            $"/api/pagamentos/{pagamento.Id}/baixa",
+            tenantId);
+        firstRequest.Content = JsonContent.Create(new BaixaPagamentoDto
+        {
+            MetodoPagamento = "Dinheiro",
+            DataPagamento = dataPagamentoOriginal
+        });
+
+        using var firstResponse = await _client.SendAsync(firstRequest);
+
+        firstResponse.StatusCode.Should().Be(HttpStatusCode.OK);
+
+        using var repeatedRequest = ApiTestAuth.Request(
+            HttpMethod.Put,
+            $"/api/pagamentos/{pagamento.Id}/baixa",
+            tenantId);
+        repeatedRequest.Content = JsonContent.Create(new BaixaPagamentoDto
+        {
+            MetodoPagamento = "Pix",
+            DataPagamento = DateTime.UtcNow
+        });
+
+        using var repeatedResponse = await _client.SendAsync(repeatedRequest);
+
+        repeatedResponse.StatusCode.Should().Be(HttpStatusCode.Conflict);
+
+        await using var assertContext = CreateContext();
+        var salvo = await assertContext.Pagamentos
+            .SingleAsync(p => p.Id == pagamento.Id);
+        salvo.Status.Should().Be(StatusPagamento.Pago);
+        salvo.MetodoPagamento.Should().Be("Dinheiro");
+        salvo.DataPagamento.Should().Be(dataPagamentoOriginal);
+    }
+
+    [Fact]
     public async Task BaixarPagamento_FromOtherTenant_ShouldReturn404AndNotChangePagamento()
     {
         var tenantA = Guid.NewGuid();
