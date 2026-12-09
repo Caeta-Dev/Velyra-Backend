@@ -67,6 +67,24 @@ public class PagamentoRepository : IPagamentoRepository
         await _context.Pagamentos.AddAsync(pagamento);
     }
 
+    public async Task<bool> TryBaixarAsync(Pagamento pagamento)
+    {
+        var tenantId = _tenantProvider.GetTenantId();
+        var affectedRows = await _context.Pagamentos
+            .Where(p =>
+                p.Id == pagamento.Id &&
+                p.Status == StatusPagamento.Pendente &&
+                p.Aluno != null &&
+                p.Aluno.TenantId == tenantId)
+            .ExecuteUpdateAsync(setters => setters
+                .SetProperty(p => p.Status, pagamento.Status)
+                .SetProperty(p => p.MetodoPagamento, pagamento.MetodoPagamento)
+                .SetProperty(p => p.DataPagamento, pagamento.DataPagamento)
+                .SetProperty(p => p.Acompanhamento, pagamento.Acompanhamento));
+
+        return affectedRows == 1;
+    }
+
     public void Update(Pagamento pagamento)
     {
         _context.Pagamentos.Update(pagamento);

@@ -115,8 +115,8 @@ public class PagamentoService : IPagamentoService
             pagamento.Acompanhamento =
                 NormalizeOptional(dto.Acompanhamento);
 
-        _pagamentoRepository.Update(pagamento);
-        await _pagamentoRepository.SaveChangesAsync();
+        if (!await _pagamentoRepository.TryBaixarAsync(pagamento))
+            throw new PagamentoJaPagoException();
 
         return MapToDto(pagamento);
     }

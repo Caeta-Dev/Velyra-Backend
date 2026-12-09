@@ -172,6 +172,9 @@ public class PagamentoServiceTests
         _pagamentoRepositoryMock
             .GetByIdAsync(pagamentoId)
             .Returns(pagamento);
+        _pagamentoRepositoryMock
+            .TryBaixarAsync(pagamento)
+            .Returns(true);
 
         var result = await _pagamentoService.BaixarAsync(
             pagamentoId,
@@ -183,12 +186,12 @@ public class PagamentoServiceTests
 
         pagamento.Status.Should().Be(StatusPagamento.Pago);
 
-        _pagamentoRepositoryMock
-            .Received(1)
-            .Update(pagamento);
-
         await _pagamentoRepositoryMock
             .Received(1)
+            .TryBaixarAsync(pagamento);
+
+        await _pagamentoRepositoryMock
+            .DidNotReceive()
             .SaveChangesAsync();
     }
 

@@ -1,8 +1,10 @@
 using System.Net;
+using System.Diagnostics;
 using System.Net.Http.Json;
 using FluentAssertions;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using Testcontainers.MsSql;
 using Velyra.Application.DTOs;
@@ -20,6 +22,7 @@ public class PagamentosApiTests
         .WithImage("mcr.microsoft.com/mssql/server:2022-latest")
         .Build();
 
+    private readonly PagamentoReadBarrierInterceptor _pagamentoReadBarrier = new();
     private WebApplicationFactory<Program> _testFactory = null!;
     private HttpClient _client = null!;
 
@@ -49,7 +52,8 @@ public class PagamentosApiTests
 
                 services.AddDbContext<AppDbContext>(options =>
                     options.UseSqlServer(
-                        _dbContainer.GetConnectionString()));
+                            _dbContainer.GetConnectionString())
+                        .AddInterceptors(_pagamentoReadBarrier));
             });
         });
 
@@ -459,6 +463,57 @@ public class PagamentosApiTests
     }
 
     [Fact]
+    public async Task BaixarPagamento_WhenRequestsAreConcurrent_ShouldReturn200And409AndPreserveWinner()
+    {
+        var tenantId = Guid.NewGuid();
+        var pagamento = await CreatePendingPagamentoAsync(tenantId);
+        var baixaA = new BaixaPagamentoDto
+        {
+            MetodoPagamento = "Dinheiro",
+            DataPagamento = new DateTime(2026, 10, 25, 12, 0, 0, DateTimeKind.Utc),
+            Acompanhamento = "Baixa A"
+        };
+        var baixaB = new BaixaPagamentoDto
+        {
+            MetodoPagamento = "Pix",
+            DataPagamento = new DateTime(2026, 10, 26, 12, 0, 0, DateTimeKind.Utc),
+            Acompanhamento = "Baixa B"
+        };
+
+        _pagamentoReadBarrier.SynchronizeNextTwoReads(pagamento.Id);
+
+        var responses = await Task.WhenAll(
+            SendBaixaAsync(tenantId, pagamento.Id, baixaA),
+            SendBaixaAsync(tenantId, pagamento.Id, baixaB));
+        using var responseA = responses[0];
+        using var responseB = responses[1];
+
+        responseA.StatusCode.Should().BeOneOf(
+            HttpStatusCode.OK,
+            HttpStatusCode.Conflict);
+        responseB.StatusCode.Should().BeOneOf(
+            HttpStatusCode.OK,
+            HttpStatusCode.Conflict);
+        new[] { responseA.StatusCode, responseB.StatusCode }
+            .Should()
+            .Contain(HttpStatusCode.OK)
+            .And.Contain(HttpStatusCode.Conflict);
+
+        var baixaVencedora = responseA.StatusCode == HttpStatusCode.OK
+            ? baixaA
+            : baixaB;
+
+        await using var assertContext = CreateContext();
+        var salvo = await assertContext.Pagamentos
+            .SingleAsync(p => p.Id == pagamento.Id);
+
+        salvo.Status.Should().Be(StatusPagamento.Pago);
+        salvo.MetodoPagamento.Should().Be(baixaVencedora.MetodoPagamento);
+        salvo.DataPagamento.Should().Be(baixaVencedora.DataPagamento);
+        salvo.Acompanhamento.Should().Be(baixaVencedora.Acompanhamento);
+    }
+
+    [Fact]
     public async Task BaixarPagamento_FromOtherTenant_ShouldReturn404AndNotChangePagamento()
     {
         var tenantA = Guid.NewGuid();
@@ -497,6 +552,20 @@ public class PagamentosApiTests
             tenantId,
             DateTime.UtcNow.Date.AddDays(10),
             StatusPagamento.Pendente);
+    }
+
+    private async Task<HttpResponseMessage> SendBaixaAsync(
+        Guid tenantId,
+        Guid pagamentoId,
+        BaixaPagamentoDto dto)
+    {
+        using var request = ApiTestAuth.Request(
+            HttpMethod.Put,
+            $"/api/pagamentos/{pagamentoId}/baixa",
+            tenantId);
+        request.Content = JsonContent.Create(dto);
+
+        return await _client.SendAsync(request);
     }
 
     private async Task<Pagamento> CreatePagamentoAsync(
@@ -545,5 +614,63 @@ public class PagamentosApiTests
             .Options;
 
         return new AppDbContext(options);
+    }
+
+    private sealed class PagamentoReadBarrierInterceptor : IMaterializationInterceptor
+    {
+        private readonly object _sync = new();
+        private Guid _pagamentoId;
+        private int _remainingReads;
+
+        public void SynchronizeNextTwoReads(Guid pagamentoId)
+        {
+            lock (_sync)
+            {
+                _pagamentoId = pagamentoId;
+                _remainingReads = 2;
+            }
+        }
+
+        public object InitializedInstance(
+            MaterializationInterceptionData materializationData,
+            object entity)
+        {
+            if (entity is not Pagamento pagamento)
+            {
+                return entity;
+            }
+
+            lock (_sync)
+            {
+                if (pagamento.Id != _pagamentoId ||
+                    _remainingReads == 0)
+                {
+                    return entity;
+                }
+
+                _remainingReads--;
+                if (_remainingReads == 0)
+                    Monitor.PulseAll(_sync);
+                else
+                {
+                    var stopwatch = Stopwatch.StartNew();
+                    var timeout = TimeSpan.FromSeconds(15);
+                    while (_remainingReads > 0)
+                    {
+                        var remainingTime = timeout - stopwatch.Elapsed;
+                        if (remainingTime <= TimeSpan.Zero ||
+                            !Monitor.Wait(_sync, remainingTime))
+                        {
+                            _remainingReads = 0;
+                            Monitor.PulseAll(_sync);
+                            throw new TimeoutException(
+                                "A barreira de leitura de pagamentos não foi alcançada em 15 segundos.");
+                        }
+                    }
+                }
+            }
+
+            return entity;
+        }
     }
 }

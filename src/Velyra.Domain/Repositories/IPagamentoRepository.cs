@@ -8,6 +8,7 @@ public interface IPagamentoRepository
     Task<IEnumerable<Pagamento>> GetAllAsync();
     Task<IEnumerable<Pagamento>> GetInadimplentesAsync(DateTime dataReferencia);
     Task AddAsync(Pagamento pagamento);
+    Task<bool> TryBaixarAsync(Pagamento pagamento);
     void Update(Pagamento pagamento);
     Task SaveChangesAsync();
 }
