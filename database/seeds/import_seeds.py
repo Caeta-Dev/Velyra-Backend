@@ -3,49 +3,26 @@ import uuid
 import sys
 import datetime
 
-# Tenta importar as dependências necessárias
+# A conexão ODBC é fornecida externamente; nunca registre seu conteúdo.
+conn_str = os.environ.get('VELYRA_SEED_CONNECTION_STRING', '').strip()
+if not conn_str:
+    print('Erro: defina VELYRA_SEED_CONNECTION_STRING com a conexão ODBC antes de importar.')
+    sys.exit(1)
+
 try:
     import pandas as pd
     import pyodbc
 except ImportError as e:
-    print(f"Erro: Dependência ausente - {e.name}")
-    print("Por favor, instale as dependências executando: pip install pandas pyodbc")
+    print(f'Erro: dependência ausente - {e.name}')
+    print('Instale pandas, pyodbc e o driver ODBC do SQL Server.')
     sys.exit(1)
-
-# Parâmetros de conexão
-SERVER = '127.0.0.1,1433'
-DATABASE = 'erp_alunos_db'
-USERNAME = 'sa'
-PASSWORD = 'VelyraERP#2026!'
-
-# Tenta encontrar o driver correto instalado no Windows
-available_drivers = [d for d in pyodbc.drivers() if 'SQL Server' in d]
-if not available_drivers:
-    print("Erro: Nenhum driver ODBC do SQL Server encontrado.")
-    print("Instale o 'ODBC Driver for SQL Server' da Microsoft.")
-    sys.exit(1)
-
-# Escolhe o driver mais recente da lista
-driver = available_drivers[-1]
-print(f"Usando o driver: {driver}")
-
-conn_str = (
-    f"DRIVER={{{driver}}};"
-    f"SERVER={SERVER};"
-    f"DATABASE={DATABASE};"
-    f"UID={USERNAME};"
-    f"PWD={PASSWORD};"
-    f"Encrypt=yes;"
-    f"TrustServerCertificate=yes;"
-)
 
 try:
     conn = pyodbc.connect(conn_str)
     cursor = conn.cursor()
-    print("Conexão ao banco de dados realizada com sucesso!")
-except Exception as ex:
-    print("Erro ao conectar no banco de dados:")
-    print(ex)
+    print('Conexão ao banco de dados realizada com sucesso!')
+except Exception:
+    print('Erro ao conectar no banco. Verifique a configuração externa, o driver ODBC e a disponibilidade do SQL Server.')
     sys.exit(1)
 
 def load_data(base_filename, expected_cols):

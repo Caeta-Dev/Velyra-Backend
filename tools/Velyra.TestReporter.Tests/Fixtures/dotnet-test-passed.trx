@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Sanitized and reduced from a TRX emitted by dotnet test. -->
+<TestRun id="d2054748-103a-4bdb-9150-2a7f75a55101"
+         name="Sanitized dotnet test run"
+         runUser="sanitized"
+         xmlns="http://microsoft.com/schemas/VisualStudio/TeamTest/2010">
+  <Times creation="2025-01-01T10:00:02.0000000+00:00"
+         queuing="2025-01-01T10:00:02.0000000+00:00"
+         start="2025-01-01T10:00:00.0000000+00:00"
+         finish="2025-01-01T10:00:02.0000000+00:00" />
+  <TestSettings name="default" id="a3d08bb8-6452-42f2-a066-4e56dc233120">
+    <Deployment runDeploymentRoot="sanitized-run" />
+  </TestSettings>
+  <Results>
+    <UnitTestResult executionId="f3297af1-f0a3-4f41-879b-3fd00b511021"
+                    testId="5fc69280-4683-4451-bb3e-f7c88f70f122"
+                    testName="SanitizedTests.SamplePass"
+                    computerName="sanitized"
+                    duration="00:00:00.0100000"
+                    startTime="2025-01-01T10:00:01.0000000+00:00"
+                    endTime="2025-01-01T10:00:01.0100000+00:00"
+                    testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b"
+                    outcome="Passed"
+                    testListId="b82709ec-c68b-47bb-b0ef-073f4488e52d"
+                    relativeResultsDirectory="f3297af1-f0a3-4f41-879b-3fd00b511021" />
+  </Results>
+  <TestDefinitions>
+    <UnitTest name="SanitizedTests.SamplePass"
+              storage="sanitized-tests.dll"
+              id="5fc69280-4683-4451-bb3e-f7c88f70f122">
+      <Execution id="f3297af1-f0a3-4f41-879b-3fd00b511021" />
+      <TestMethod codeBase="sanitized-tests.dll"
+                  adapterTypeName="executor://xunit/VsTestRunner3/netcore/"
+                  className="SanitizedTests"
+                  name="SamplePass" />
+    </UnitTest>
+  </TestDefinitions>
+  <TestEntries>
+    <TestEntry testId="5fc69280-4683-4451-bb3e-f7c88f70f122"
+               executionId="f3297af1-f0a3-4f41-879b-3fd00b511021"
+               testListId="b82709ec-c68b-47bb-b0ef-073f4488e52d" />
+  </TestEntries>
+  <TestLists>
+    <TestList name="Results Not in a List" id="b82709ec-c68b-47bb-b0ef-073f4488e52d" />
+    <TestList name="All Results" id="abffdb4f-3501-431b-a2a2-018938672a72" />
+  </TestLists>
+  <ResultSummary outcome="Completed">
+    <Counters total="1" executed="1" passed="1" failed="0" error="0" timeout="0"
+              aborted="0" inconclusive="0" passedButRunAborted="0" notRunnable="0"
+              notExecuted="0" disconnected="0" warning="0" completed="0"
+              inProgress="0" pending="0" />
+  </ResultSummary>
+</TestRun>

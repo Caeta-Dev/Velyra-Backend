@@ -67,6 +67,12 @@ Generated\ Files/
 [Bb]uild[Ll]og.*
 *.trx
 
+# Fixtures utilizadas nos testes automatizados do reporter
+!tools/Velyra.TestReporter.Tests/Fixtures/*.trx
+
+TestResults/
+ReporterTestResults/
+
 # NUnit
 *.VisualState.xml
 TestResult.xml

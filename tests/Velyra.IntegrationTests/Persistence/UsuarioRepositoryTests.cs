@@ -175,4 +175,38 @@ public class UsuarioRepositoryTests : IClassFixture<DatabaseFixture>
         (await repository.GetByIdAsync(outroTenant, usuario.Id)).Should().BeNull();
         (await repository.GetByEmailAsync(usuario.TenantId, usuario.Email))!.Id.Should().Be(usuario.Id);
     }
+
+    [Fact]
+    public async Task GetByRefreshTokenHash_ShouldRespectTenantBoundary()
+    {
+        var usuario = new Usuario
+        {
+            Id = Guid.NewGuid(),
+            TenantId = Guid.NewGuid(),
+            Nome = "Usuario Refresh",
+            Email = $"refresh-boundary-{Guid.NewGuid()}@velyra.test",
+            SenhaHash = "hash",
+            RefreshTokens =
+            [
+                new RefreshToken
+                {
+                    TokenHash = $"token-{Guid.NewGuid():N}",
+                    ExpiraEm = DateTime.UtcNow.AddDays(1)
+                }
+            ]
+        };
+        var tokenHash = usuario.RefreshTokens.Single().TokenHash;
+
+        await using var context = _contextFactory.CreateContext();
+        context.Usuarios.Add(usuario);
+        await context.SaveChangesAsync();
+
+        await using var readContext = _contextFactory.CreateContext();
+        var repository = new UsuarioRepository(readContext);
+
+        (await repository.GetByRefreshTokenHashAsync(usuario.TenantId, tokenHash))
+            .Should().NotBeNull();
+        (await repository.GetByRefreshTokenHashAsync(Guid.NewGuid(), tokenHash))
+            .Should().BeNull();
+    }
 }

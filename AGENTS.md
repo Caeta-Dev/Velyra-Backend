@@ -124,16 +124,18 @@ sem autorização explícita.
 
 Antes de sugerir um commit, verifique o diff e os testes relevantes.
 
-## Skills obrigatórias
+## Agente QA obrigatório
 
 Quando a tarefa envolver criação, alteração, revisão ou execução de testes,
-use a skill `$qa`.
+acione o agente personalizado `QA` definido em `.github/agents/qa.agent.md`.
 
-Antes de considerar uma task tecnicamente concluída, use `$qa` para verificar
-os critérios de aceite, os testes relevantes e possíveis regressões.
+Antes de considerar uma task tecnicamente concluída, acione o agente
+personalizado `QA` para verificar os critérios de aceite, os testes relevantes
+e possíveis regressões.
 
 Quando uma alteração envolver autenticação, autorização ou isolamento
-multi-tenant, use `$qa` antes de concluir a implementação.
+multi-tenant, acione o agente personalizado `QA` antes de concluir a
+implementação.
 
 ## Princípio de trabalho
 
