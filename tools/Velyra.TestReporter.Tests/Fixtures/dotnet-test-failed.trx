@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Sanitized and reduced from a failing TRX emitted by dotnet test. -->
+<TestRun id="cd9367d5-28af-42e5-b934-2256f9aa5011"
+         name="Sanitized dotnet test run"
+         runUser="sanitized"
+         xmlns="http://microsoft.com/schemas/VisualStudio/TeamTest/2010">
+  <Times creation="2025-01-01T10:00:02.0000000+00:00"
+         queuing="2025-01-01T10:00:02.0000000+00:00"
+         start="2025-01-01T10:00:00.0000000+00:00"
+         finish="2025-01-01T10:00:02.0000000+00:00" />
+  <TestSettings name="default" id="2b2706d4-8ed4-4d40-8f02-dbc7d7a77920">
+    <Deployment runDeploymentRoot="sanitized-run" />
+  </TestSettings>
+  <Results>
+    <UnitTestResult executionId="d0c98959-942b-4c12-8f66-81f0a933a321"
+                    testId="f2d164c2-a64f-47b6-b72c-98fcd3b33322"
+                    testName="SanitizedTests.SampleFailure"
+                    computerName="sanitized"
+                    duration="00:00:00.0100000"
+                    startTime="2025-01-01T10:00:01.0000000+00:00"
+                    endTime="2025-01-01T10:00:01.0100000+00:00"
+                    testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b"
+                    outcome="Failed"
+                    testListId="f2f24c67-4186-4f67-bd2f-cb8cb91c2a42"
+                    relativeResultsDirectory="d0c98959-942b-4c12-8f66-81f0a933a321">
+      <Output>
+        <ErrorInfo>
+          <Message>Sanitized failure message.</Message>
+        </ErrorInfo>
+      </Output>
+    </UnitTestResult>
+  </Results>
+  <TestDefinitions>
+    <UnitTest name="SanitizedTests.SampleFailure"
+              storage="sanitized-tests.dll"
+              id="f2d164c2-a64f-47b6-b72c-98fcd3b33322">
+      <Execution id="d0c98959-942b-4c12-8f66-81f0a933a321" />
+      <TestMethod codeBase="sanitized-tests.dll"
+                  adapterTypeName="executor://xunit/VsTestRunner3/netcore/"
+                  className="SanitizedTests"
+                  name="SampleFailure" />
+    </UnitTest>
+  </TestDefinitions>
+  <TestEntries>
+    <TestEntry testId="f2d164c2-a64f-47b6-b72c-98fcd3b33322"
+               executionId="d0c98959-942b-4c12-8f66-81f0a933a321"
+               testListId="f2f24c67-4186-4f67-bd2f-cb8cb91c2a42" />
+  </TestEntries>
+  <TestLists>
+    <TestList name="Results Not in a List" id="f2f24c67-4186-4f67-bd2f-cb8cb91c2a42" />
+    <TestList name="All Results" id="fc51ff20-bc61-4997-aaf9-a26d38dba102" />
+  </TestLists>
+  <ResultSummary outcome="Failed">
+    <Counters total="1" executed="1" passed="0" failed="1" error="0" timeout="0"
+              aborted="0" inconclusive="0" passedButRunAborted="0" notRunnable="0"
+              notExecuted="0" disconnected="0" warning="0" completed="0"
+              inProgress="0" pending="0" />
+  </ResultSummary>
+</TestRun>

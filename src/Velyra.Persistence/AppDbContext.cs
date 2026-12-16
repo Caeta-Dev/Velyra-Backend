@@ -73,18 +73,29 @@ public class AppDbContext : DbContext
 
         modelBuilder.Entity<Pagamento>()
             .Property(p => p.Status)
-            .HasMaxLength(50)
+            .HasMaxLength(20)
             .IsRequired();
 
         modelBuilder.Entity<Pagamento>()
             .Property(p => p.MetodoPagamento)
             .HasMaxLength(50)
+            .IsRequired(false);
+
+        modelBuilder.Entity<Pagamento>()
+            .Property(p => p.DataVencimento)
+            .IsRequired();
+
+        modelBuilder.Entity<Pagamento>()
+            .Property(p => p.DataRegistro)
             .IsRequired();
 
         modelBuilder.Entity<Pagamento>()
             .Property(p => p.Acompanhamento)
             .HasMaxLength(100)
             .IsRequired(false);
+
+        modelBuilder.Entity<Pagamento>()
+            .HasIndex(p => new { p.AlunoId, p.Status, p.DataVencimento });
 
         modelBuilder.Entity<Usuario>()
             .Property(u => u.TenantId)

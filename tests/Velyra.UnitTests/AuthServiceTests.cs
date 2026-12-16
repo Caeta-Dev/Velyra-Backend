@@ -241,4 +241,156 @@ public class AuthServiceTests
             .GetByEmailAsync(default, default!);
         await _usuarioRepositoryMock.DidNotReceive().SaveChangesAsync();
     }
+
+    [Fact]
+    public async Task Refresh_WithActiveToken_ShouldRotateTokenPair()
+    {
+        var tenantId = Guid.NewGuid();
+        var usuario = new Usuario
+        {
+            Id = Guid.NewGuid(),
+            TenantId = tenantId,
+            Ativo = true,
+            RefreshTokens =
+            [
+                new RefreshToken
+                {
+                    TokenHash = "current-hash",
+                    ExpiraEm = DateTime.UtcNow.AddDays(1)
+                }
+            ]
+        };
+        var currentToken = usuario.RefreshTokens.Single();
+        var accessExpiresAt = DateTime.UtcNow.AddMinutes(15);
+        var refreshExpiresAt = DateTime.UtcNow.AddDays(7);
+
+        _tenantResolverMock.ResolveTenantIdAsync().Returns(tenantId);
+        _tokenServiceMock.HashRefreshToken("current-token").Returns("current-hash");
+        _usuarioRepositoryMock
+            .GetByRefreshTokenHashAsync(tenantId, "current-hash")
+            .Returns(usuario);
+        _tokenServiceMock.GenerateAccessToken(usuario)
+            .Returns(("new-access-token", accessExpiresAt));
+        _tokenServiceMock.GenerateRefreshToken()
+            .Returns(("new-refresh-token", refreshExpiresAt));
+        _tokenServiceMock.HashRefreshToken("new-refresh-token").Returns("new-hash");
+
+        var authService = new AuthService(
+            _usuarioRepositoryMock,
+            _passwordHasherMock,
+            _tokenServiceMock,
+            _tenantResolverMock);
+        var before = DateTime.UtcNow;
+
+        var result = await authService.RefreshAsync(
+            new RefreshTokenRequest { RefreshToken = "current-token" });
+
+        result.AccessToken.Should().Be("new-access-token");
+        result.RefreshToken.Should().Be("new-refresh-token");
+        result.ExpiresAt.Should().Be(accessExpiresAt);
+        currentToken.RevogadoEm.Should().BeOnOrAfter(before);
+        currentToken.SubstituidoPorTokenHash.Should().Be("new-hash");
+        usuario.RefreshTokens.Should().HaveCount(2);
+        usuario.RefreshTokens.Should().ContainSingle(r =>
+            r.TokenHash == "new-hash" && r.ExpiraEm == refreshExpiresAt);
+        await _usuarioRepositoryMock.Received(1).SaveChangesAsync();
+    }
+
+    [Fact]
+    public async Task Refresh_WithExpiredToken_ShouldRejectWithoutIssuingTokens()
+    {
+        var tenantId = Guid.NewGuid();
+        var usuario = new Usuario
+        {
+            Id = Guid.NewGuid(),
+            TenantId = tenantId,
+            Ativo = true,
+            RefreshTokens =
+            [
+                new RefreshToken
+                {
+                    TokenHash = "expired-hash",
+                    ExpiraEm = DateTime.UtcNow.AddMinutes(-1)
+                }
+            ]
+        };
+
+        _tenantResolverMock.ResolveTenantIdAsync().Returns(tenantId);
+        _tokenServiceMock.HashRefreshToken("expired-token").Returns("expired-hash");
+        _usuarioRepositoryMock
+            .GetByRefreshTokenHashAsync(tenantId, "expired-hash")
+            .Returns(usuario);
+
+        var authService = new AuthService(
+            _usuarioRepositoryMock,
+            _passwordHasherMock,
+            _tokenServiceMock,
+            _tenantResolverMock);
+
+        var act = () => authService.RefreshAsync(
+            new RefreshTokenRequest { RefreshToken = "expired-token" });
+
+        await act.Should().ThrowAsync<InvalidRefreshTokenException>();
+        _tokenServiceMock.DidNotReceiveWithAnyArgs().GenerateAccessToken(default!);
+        await _usuarioRepositoryMock.DidNotReceive().SaveChangesAsync();
+    }
+
+    [Fact]
+    public async Task Refresh_WithRevokedToken_ShouldRejectReuse()
+    {
+        var tenantId = Guid.NewGuid();
+        var usuario = new Usuario
+        {
+            Id = Guid.NewGuid(),
+            TenantId = tenantId,
+            Ativo = true,
+            RefreshTokens =
+            [
+                new RefreshToken
+                {
+                    TokenHash = "revoked-hash",
+                    ExpiraEm = DateTime.UtcNow.AddDays(1),
+                    RevogadoEm = DateTime.UtcNow.AddMinutes(-1)
+                }
+            ]
+        };
+
+        _tenantResolverMock.ResolveTenantIdAsync().Returns(tenantId);
+        _tokenServiceMock.HashRefreshToken("revoked-token").Returns("revoked-hash");
+        _usuarioRepositoryMock
+            .GetByRefreshTokenHashAsync(tenantId, "revoked-hash")
+            .Returns(usuario);
+
+        var authService = new AuthService(
+            _usuarioRepositoryMock,
+            _passwordHasherMock,
+            _tokenServiceMock,
+            _tenantResolverMock);
+
+        var act = () => authService.RefreshAsync(
+            new RefreshTokenRequest { RefreshToken = "revoked-token" });
+
+        await act.Should().ThrowAsync<InvalidRefreshTokenException>();
+        _tokenServiceMock.DidNotReceiveWithAnyArgs().GenerateAccessToken(default!);
+        await _usuarioRepositoryMock.DidNotReceive().SaveChangesAsync();
+    }
+
+    [Fact]
+    public async Task Refresh_WithoutResolvedTenant_ShouldRejectWithoutLookingUpToken()
+    {
+        _tenantResolverMock.ResolveTenantIdAsync().Returns((Guid?)null);
+        var authService = new AuthService(
+            _usuarioRepositoryMock,
+            _passwordHasherMock,
+            _tokenServiceMock,
+            _tenantResolverMock);
+
+        var act = () => authService.RefreshAsync(
+            new RefreshTokenRequest { RefreshToken = "refresh-token" });
+
+        await act.Should().ThrowAsync<InvalidRefreshTokenException>();
+        await _usuarioRepositoryMock.DidNotReceiveWithAnyArgs()
+            .GetByRefreshTokenHashAsync(default, default!);
+        await _usuarioRepositoryMock.DidNotReceive().SaveChangesAsync();
+    }
 }

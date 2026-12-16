@@ -1,0 +1,165 @@
+name: Velyra - CI Pagamentos
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - develop
+    paths:
+      - .github/workflows/ci-pagamentos.yml
+      - tools/Velyra.TestReporter/**
+      - tools/Velyra.TestReporter.Tests/**
+      - src/Velyra.slnx
+      - tests/Velyra.UnitTests/Velyra.UnitTests.csproj
+      - tests/Velyra.IntegrationTests/Velyra.IntegrationTests.csproj
+      - tests/Velyra.ApiTests/Velyra.ApiTests.csproj
+      - src/**/*Pagamento*.cs
+      - tests/Velyra.UnitTests/**/*Pagamento*.cs
+      - tests/Velyra.IntegrationTests/**/*Pagamento*.cs
+      - tests/Velyra.ApiTests/**/*Pagamento*.cs
+      - global.json
+      - Directory.Build.props
+      - Directory.Packages.props
+      - NuGet.Config
+
+permissions:
+  contents: read
+
+jobs:
+  pagamentos:
+    name: Build, testes e relatório
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+      DOTNET_NOLOGO: "true"
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Configurar .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Verificar ambiente
+        run: |
+          dotnet --version
+          docker info
+
+      - name: Restaurar e compilar
+        run: |
+          dotnet restore src/Velyra.slnx
+          dotnet restore tools/Velyra.TestReporter/Velyra.TestReporter.csproj
+          dotnet restore tools/Velyra.TestReporter.Tests/Velyra.TestReporter.Tests.csproj
+          dotnet build src/Velyra.slnx --no-restore --configuration Release
+          dotnet build tools/Velyra.TestReporter/Velyra.TestReporter.csproj --no-restore --configuration Release
+          dotnet build tools/Velyra.TestReporter.Tests/Velyra.TestReporter.Tests.csproj --no-restore --configuration Release
+
+      - name: Testes do Test Reporter
+        id: reporter_tests
+        continue-on-error: true
+        run: |
+          dotnet test tools/Velyra.TestReporter.Tests/Velyra.TestReporter.Tests.csproj \
+            --configuration Release \
+            --no-restore \
+            --no-build \
+            --logger "trx;LogFileName=reporter-tests.trx" \
+            --results-directory ./ReporterTestResults
+
+      - name: Preparar resultados
+        run: |
+          rm -rf ./TestResults
+          mkdir -p TestResults/{unit,integration,api}
+          date -u +"%Y-%m-%dT%H:%M:%SZ" > TestResults/run-start-utc.txt
+
+      - name: Testes unitários
+        id: unit
+        continue-on-error: true
+        run: |
+          dotnet test tests/Velyra.UnitTests/Velyra.UnitTests.csproj \
+            --configuration Release \
+            --no-restore \
+            --filter "FullyQualifiedName~Pagamento" \
+            --logger "trx;LogFileName=unit.trx" \
+            --results-directory ./TestResults/unit
+
+      - name: Testes de integração
+        id: integration
+        if: always() && steps.unit.outcome != 'skipped'
+        continue-on-error: true
+        run: |
+          dotnet test tests/Velyra.IntegrationTests/Velyra.IntegrationTests.csproj \
+            --configuration Release \
+            --no-restore \
+            --filter "FullyQualifiedName~Pagamento" \
+            --logger "trx;LogFileName=integration.trx" \
+            --results-directory ./TestResults/integration
+
+      - name: Testes de API
+        id: api
+        if: always() && steps.unit.outcome != 'skipped'
+        continue-on-error: true
+        run: |
+          dotnet test tests/Velyra.ApiTests/Velyra.ApiTests.csproj \
+            --configuration Release \
+            --no-restore \
+            --filter "FullyQualifiedName~Pagamento" \
+            --logger "trx;LogFileName=api.trx" \
+            --results-directory ./TestResults/api
+
+      - name: Gerar relatório HTML
+        id: report
+        if: always()
+        continue-on-error: true
+        env:
+          UNIT_OUTCOME: ${{ steps.unit.outcome }}
+          INTEGRATION_OUTCOME: ${{ steps.integration.outcome }}
+          API_OUTCOME: ${{ steps.api.outcome }}
+        run: |
+          dotnet run \
+            --project tools/Velyra.TestReporter/Velyra.TestReporter.csproj \
+            --configuration Release \
+            --no-build \
+            -- ./TestResults ./TestResults/report.html \
+            "$UNIT_OUTCOME" "$INTEGRATION_OUTCOME" "$API_OUTCOME"
+
+      - name: Publicar relatório e evidências
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: velyra-pagamentos-report
+          path: |
+            ReporterTestResults/**/*.trx
+            TestResults/**/*.trx
+            TestResults/report.html
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Quality Gate
+        if: always()
+        env:
+          UNIT: ${{ steps.unit.outcome }}
+          INTEGRATION: ${{ steps.integration.outcome }}
+          API: ${{ steps.api.outcome }}
+          REPORTER_TESTS: ${{ steps.reporter_tests.outcome }}
+          REPORT: ${{ steps.report.outcome }}
+        run: |
+          echo "UnitTests: $UNIT"
+          echo "IntegrationTests: $INTEGRATION"
+          echo "ApiTests: $API"
+          echo "ReporterTests: $REPORTER_TESTS"
+          echo "Reporter: $REPORT"
+
+          if [[ "$UNIT" != "success" ||
+                "$INTEGRATION" != "success" ||
+                "$API" != "success" ||
+                "$REPORTER_TESTS" != "success" ||
+                "$REPORT" != "success" ]]; then
+            echo "::error::Quality Gate reprovado."
+            exit 1
+          fi
+
+          echo "Quality Gate aprovado."

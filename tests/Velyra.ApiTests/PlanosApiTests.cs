@@ -270,4 +270,72 @@ public class PlanosApiTests : IClassFixture<WebApplicationFactory<Program>>, IAs
 
         response.StatusCode.Should().Be(HttpStatusCode.NotFound);
     }
+
+    [Fact]
+    public async Task DeletePlano_FromOtherTenant_ShouldReturn404AndKeepPlano()
+    {
+        var tenantA = Guid.NewGuid();
+        var tenantB = Guid.NewGuid();
+
+        var createRequest = ApiTestAuth.Request(HttpMethod.Post, "/api/planos", tenantA);
+        createRequest.Content = JsonContent.Create(new CreatePlanoDto
+        {
+            Nome = "Plano Tenant A",
+            Valor = 100m,
+            DuracaoMeses = 1
+        });
+
+        var createResponse = await _client.SendAsync(createRequest);
+        createResponse.StatusCode.Should().Be(HttpStatusCode.Created);
+        var plano = await createResponse.Content.ReadFromJsonAsync<PlanoDto>();
+
+        var deleteRequest = ApiTestAuth.Request(
+            HttpMethod.Delete,
+            $"/api/planos/{plano!.Id}",
+            tenantB);
+
+        var response = await _client.SendAsync(deleteRequest);
+
+        response.StatusCode.Should().Be(HttpStatusCode.NotFound);
+
+        var options = new DbContextOptionsBuilder<AppDbContext>()
+            .UseSqlServer(_dbContainer.GetConnectionString())
+            .Options;
+        await using var context = new AppDbContext(options);
+        var persisted = await context.Planos.SingleAsync(p => p.Id == plano.Id);
+        persisted.TenantId.Should().Be(tenantA);
+        persisted.Nome.Should().Be("Plano Tenant A");
+    }
+
+    [Fact]
+    public async Task DeletePlano_FromSameTenant_ShouldReturnNoContentAndRemovePlano()
+    {
+        var tenantId = Guid.NewGuid();
+        var createRequest = ApiTestAuth.Request(HttpMethod.Post, "/api/planos", tenantId);
+        createRequest.Content = JsonContent.Create(new CreatePlanoDto
+        {
+            Nome = "Plano para exclusão",
+            Valor = 100m,
+            DuracaoMeses = 1
+        });
+
+        var createResponse = await _client.SendAsync(createRequest);
+        createResponse.StatusCode.Should().Be(HttpStatusCode.Created);
+        var plano = await createResponse.Content.ReadFromJsonAsync<PlanoDto>();
+
+        var deleteRequest = ApiTestAuth.Request(
+            HttpMethod.Delete,
+            $"/api/planos/{plano!.Id}",
+            tenantId);
+
+        var response = await _client.SendAsync(deleteRequest);
+
+        response.StatusCode.Should().Be(HttpStatusCode.NoContent);
+
+        var options = new DbContextOptionsBuilder<AppDbContext>()
+            .UseSqlServer(_dbContainer.GetConnectionString())
+            .Options;
+        await using var context = new AppDbContext(options);
+        (await context.Planos.AnyAsync(p => p.Id == plano.Id)).Should().BeFalse();
+    }
 }

@@ -23,6 +23,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\Velyra.Domain\Velyra.Domain.csproj" />
     <ProjectReference Include="..\..\src\Velyra.Application\Velyra.Application.csproj" />
+    <ProjectReference Include="..\..\src\Velyra.Infrastructure\Velyra.Infrastructure.csproj" />
     <ProjectReference Include="..\..\src\Velyra.Shared\Velyra.Shared.csproj" />
   </ItemGroup>
 

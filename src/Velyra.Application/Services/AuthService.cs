@@ -39,14 +39,51 @@ public class AuthService : IAuthService
         if (!_passwordHasher.Verify(request.Senha, usuario.SenhaHash))
             throw new InvalidCredentialsException();
 
-        var (accessToken, expiresAt) =
-            _tokenService.GenerateAccessToken(usuario);
+        var response = IssueTokenPair(usuario);
 
-        var (refreshToken, refreshTokenExpiresAt) =
-            _tokenService.GenerateRefreshToken();
+        await _usuarioRepository.SaveChangesAsync();
 
-        var refreshTokenHash =
-            _tokenService.HashRefreshToken(refreshToken);
+        return response;
+    }
+
+    public async Task<LoginResponse> RefreshAsync(RefreshTokenRequest request)
+    {
+        var tenantId = await _tenantResolver.ResolveTenantIdAsync();
+        if (tenantId is null || string.IsNullOrWhiteSpace(request.RefreshToken))
+            throw new InvalidRefreshTokenException();
+
+        var currentTokenHash = _tokenService.HashRefreshToken(request.RefreshToken);
+        var usuario = await _usuarioRepository.GetByRefreshTokenHashAsync(
+            tenantId.Value,
+            currentTokenHash);
+
+        if (usuario is null || !usuario.Ativo)
+            throw new InvalidRefreshTokenException();
+
+        var currentToken = usuario.RefreshTokens
+            .FirstOrDefault(r => r.TokenHash == currentTokenHash);
+
+        if (currentToken is null || !currentToken.EstaAtivo)
+            throw new InvalidRefreshTokenException();
+
+        var response = IssueTokenPair(usuario, currentToken);
+
+        await _usuarioRepository.SaveChangesAsync();
+
+        return response;
+    }
+
+    private LoginResponse IssueTokenPair(Usuario usuario, RefreshToken? replacedToken = null)
+    {
+        var (accessToken, expiresAt) = _tokenService.GenerateAccessToken(usuario);
+        var (refreshToken, refreshTokenExpiresAt) = _tokenService.GenerateRefreshToken();
+        var refreshTokenHash = _tokenService.HashRefreshToken(refreshToken);
+
+        if (replacedToken is not null)
+        {
+            replacedToken.RevogadoEm = DateTime.UtcNow;
+            replacedToken.SubstituidoPorTokenHash = refreshTokenHash;
+        }
 
         usuario.RefreshTokens.Add(new RefreshToken
         {
@@ -54,8 +91,6 @@ public class AuthService : IAuthService
             TokenHash = refreshTokenHash,
             ExpiraEm = refreshTokenExpiresAt
         });
-
-        await _usuarioRepository.SaveChangesAsync();
 
         return new LoginResponse
         {
