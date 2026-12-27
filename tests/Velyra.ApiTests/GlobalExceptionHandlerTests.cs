@@ -12,10 +12,13 @@ public sealed class GlobalExceptionHandlerTests
     public static IEnumerable<object[]> ExpectedExceptions =>
     [
         [new InvalidCredentialsException(), StatusCodes.Status401Unauthorized],
+        [new InvalidRefreshTokenException(), StatusCodes.Status401Unauthorized],
         [new ArgumentException("Entrada inválida."), StatusCodes.Status400BadRequest],
+        [new InvalidOperationException("Operação inválida."), StatusCodes.Status400BadRequest],
         [new UnauthorizedAccessException("Acesso proibido."), StatusCodes.Status403Forbidden],
         [new KeyNotFoundException("Recurso não encontrado."), StatusCodes.Status404NotFound],
-        [new PagamentoJaPagoException(), StatusCodes.Status409Conflict]
+        [new PagamentoJaPagoException(), StatusCodes.Status409Conflict],
+        [new CpfDuplicateException("CPF já cadastrado."), StatusCodes.Status409Conflict]
     ];
 
     [Theory]
@@ -46,6 +49,7 @@ public sealed class GlobalExceptionHandlerTests
         logger.Entries[0].Message.Should().Contain(exception.GetType().Name);
         logger.Entries[0].Message.Should().Contain("request-test-123");
         logger.Entries[0].Exception.Should().BeNull();
+        AssertStructuredFields(logger.Entries[0], expectedStatusCode, exception.GetType().Name);
     }
 
     [Fact]
@@ -77,6 +81,18 @@ public sealed class GlobalExceptionHandlerTests
         logger.Entries[0].Message.Should().Contain("request-test-123");
         logger.Entries[0].Message.Should().NotContain(secret);
         logger.Entries[0].Exception.Should().BeNull();
+        AssertStructuredFields(logger.Entries[0], StatusCodes.Status500InternalServerError, nameof(Exception));
+        logger.Entries[0].Fields.Values.OfType<string>().Should().NotContain(value => value.Contains(secret));
+    }
+
+    private static void AssertStructuredFields(LogEntry entry, int statusCode, string exceptionType)
+    {
+        entry.Fields["StatusCode"].Should().Be(statusCode);
+        entry.Fields["TraceId"].Should().Be("request-test-123");
+        entry.Fields["ExceptionType"].Should().Be(exceptionType);
+        entry.Fields["{OriginalFormat}"].Should().Be(statusCode >= 500
+            ? "Request failed with status {StatusCode}; trace {TraceId}; exception type {ExceptionType}."
+            : "Request was rejected with status {StatusCode}; trace {TraceId}; exception type {ExceptionType}.");
     }
 
     private static DefaultHttpContext CreateContext()
@@ -108,9 +124,15 @@ public sealed class GlobalExceptionHandlerTests
             Exception? exception,
             Func<TState, Exception?, string> formatter)
         {
-            Entries.Add(new LogEntry(logLevel, formatter(state, exception), exception));
+            var fields = ((IEnumerable<KeyValuePair<string, object?>>)state!)
+                .ToDictionary(field => field.Key, field => field.Value);
+            Entries.Add(new LogEntry(logLevel, formatter(state, exception), exception, fields));
         }
     }
 
-    private sealed record LogEntry(LogLevel Level, string Message, Exception? Exception);
+    private sealed record LogEntry(
+        LogLevel Level,
+        string Message,
+        Exception? Exception,
+        IReadOnlyDictionary<string, object?> Fields);
 }
