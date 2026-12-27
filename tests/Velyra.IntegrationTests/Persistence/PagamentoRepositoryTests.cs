@@ -1,4 +1,5 @@
 using FluentAssertions;
+using Microsoft.EntityFrameworkCore;
 using Velyra.Domain.Entities;
 using Velyra.IntegrationTests.Database;
 using Velyra.Persistence.Repositories;
@@ -224,6 +225,120 @@ public class PagamentoRepositoryTests : IClassFixture<DatabaseFixture>
                 p.DataVencimento < dataReferencia &&
                 p.Aluno!.TenantId == tenantA.TenantId);
     }
+
+    [Fact]
+    public async Task TryBaixar_ShouldPersistSettlementForPendingPagamentoInCurrentTenant()
+    {
+        var tenant = new TestTenantProvider { TenantId = Guid.NewGuid() };
+        var aluno = CreateAluno(tenant.TenantId);
+        var pagamento = CreatePagamento(aluno);
+
+        await using (var seedContext = _contextFactory.CreateContext())
+        {
+            seedContext.Alunos.Add(aluno);
+            seedContext.Pagamentos.Add(pagamento);
+            await seedContext.SaveChangesAsync();
+        }
+
+        var dataPagamento = DateTime.UtcNow;
+        var pagamentoAtualizado = new Pagamento
+        {
+            Id = pagamento.Id,
+            Status = StatusPagamento.Pago,
+            MetodoPagamento = "Pix",
+            DataPagamento = dataPagamento,
+            Acompanhamento = "Baixa validada"
+        };
+
+        await using (var updateContext = _contextFactory.CreateContext())
+        {
+            var repository = new PagamentoRepository(updateContext, tenant);
+
+            (await repository.TryBaixarAsync(pagamentoAtualizado)).Should().BeTrue();
+        }
+
+        await using var assertContext = _contextFactory.CreateContext();
+        var salvo = await assertContext.Pagamentos.SingleAsync(p => p.Id == pagamento.Id);
+
+        salvo.Status.Should().Be(StatusPagamento.Pago);
+        salvo.MetodoPagamento.Should().Be("Pix");
+        salvo.DataPagamento.Should().Be(dataPagamento);
+        salvo.Acompanhamento.Should().Be("Baixa validada");
+    }
+
+    [Fact]
+    public async Task TryBaixar_FromAnotherTenant_ShouldReturnFalseAndPreservePagamento()
+    {
+        var tenantA = new TestTenantProvider { TenantId = Guid.NewGuid() };
+        var tenantB = new TestTenantProvider { TenantId = Guid.NewGuid() };
+        var aluno = CreateAluno(tenantA.TenantId);
+        var pagamento = CreatePagamento(aluno);
+
+        await using (var seedContext = _contextFactory.CreateContext())
+        {
+            seedContext.Alunos.Add(aluno);
+            seedContext.Pagamentos.Add(pagamento);
+            await seedContext.SaveChangesAsync();
+        }
+
+        pagamento.Status = StatusPagamento.Pago;
+        pagamento.MetodoPagamento = "Dinheiro";
+        pagamento.DataPagamento = DateTime.UtcNow;
+        pagamento.Acompanhamento = "Tentativa cruzada";
+
+        await using (var updateContext = _contextFactory.CreateContext())
+        {
+            var repository = new PagamentoRepository(updateContext, tenantB);
+
+            (await repository.TryBaixarAsync(pagamento)).Should().BeFalse();
+        }
+
+        await using var assertContext = _contextFactory.CreateContext();
+        var salvo = await assertContext.Pagamentos.SingleAsync(p => p.Id == pagamento.Id);
+
+        salvo.Status.Should().Be(StatusPagamento.Pendente);
+        salvo.MetodoPagamento.Should().BeNull();
+        salvo.DataPagamento.Should().BeNull();
+        salvo.Acompanhamento.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task TryBaixar_WhenPagamentoIsAlreadyPaid_ShouldReturnFalseAndPreserveFirstSettlement()
+    {
+        var tenant = new TestTenantProvider { TenantId = Guid.NewGuid() };
+        var aluno = CreateAluno(tenant.TenantId);
+        var primeiraBaixa = DateTime.UtcNow.AddMinutes(-10);
+        var pagamento = CreatePagamento(aluno, StatusPagamento.Pago);
+        pagamento.MetodoPagamento = "Cartão";
+        pagamento.DataPagamento = primeiraBaixa;
+
+        await using (var seedContext = _contextFactory.CreateContext())
+        {
+            seedContext.Alunos.Add(aluno);
+            seedContext.Pagamentos.Add(pagamento);
+            await seedContext.SaveChangesAsync();
+        }
+
+        pagamento.MetodoPagamento = "Pix";
+        pagamento.DataPagamento = DateTime.UtcNow;
+        pagamento.Acompanhamento = "Tentativa repetida";
+
+        await using (var updateContext = _contextFactory.CreateContext())
+        {
+            var repository = new PagamentoRepository(updateContext, tenant);
+
+            (await repository.TryBaixarAsync(pagamento)).Should().BeFalse();
+        }
+
+        await using var assertContext = _contextFactory.CreateContext();
+        var salvo = await assertContext.Pagamentos.SingleAsync(p => p.Id == pagamento.Id);
+
+        salvo.Status.Should().Be(StatusPagamento.Pago);
+        salvo.MetodoPagamento.Should().Be("Cartão");
+        salvo.DataPagamento.Should().Be(primeiraBaixa);
+        salvo.Acompanhamento.Should().BeNull();
+    }
+
     private static Aluno CreateAluno(Guid tenantId)
     {
         return new Aluno

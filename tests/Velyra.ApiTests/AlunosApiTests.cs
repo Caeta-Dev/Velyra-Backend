@@ -269,5 +269,13 @@ public class AlunosApiTests : IClassFixture<WebApplicationFactory<Program>>, IAs
 
         // Assert - Deve retornar 404 para não vazar a existência do recurso
         updateResp.StatusCode.Should().Be(HttpStatusCode.NotFound);
+
+        var options = new DbContextOptionsBuilder<AppDbContext>()
+            .UseSqlServer(_dbContainer.GetConnectionString())
+            .Options;
+        await using var context = new AppDbContext(options);
+        var persisted = await context.Alunos.SingleAsync(a => a.Id == created.Id);
+        persisted.TenantId.Should().Be(tenantA);
+        persisted.Ativo.Should().Be(created.Ativo);
     }
 }

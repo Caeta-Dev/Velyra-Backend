@@ -361,6 +361,13 @@ A Sprint 2 foi concluída com a fundação de persistência e testes automatizad
 
 O próximo ciclo será iniciado após a revisão da documentação, arquitetura e roadmap.
 
+### Sprint 4 — encerramento técnico
+
+O estado verificável, critérios de aceite, resultados e bloqueios do encerramento
+estão em [relatório da Sprint 4](reports/sprint-4/encerramento.md). A suíte
+completa depende de Docker/Testcontainers para integração e testes de API.
+Consulte também o [planejamento do MVP frontend](docs/planning/frontend-mvp.md).
+
 ---
 
 ## 👨‍💻 Autor

@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Logging;
 using System;
 using System.Collections.Generic;
 using System.Threading;
@@ -11,6 +12,13 @@ namespace Velyra.Api.Middleware;
 
 public class GlobalExceptionHandler : IExceptionHandler
 {
+    private readonly ILogger<GlobalExceptionHandler> _logger;
+
+    public GlobalExceptionHandler(ILogger<GlobalExceptionHandler> logger)
+    {
+        _logger = logger ?? throw new ArgumentNullException(nameof(logger));
+    }
+
     public async ValueTask<bool> TryHandleAsync(
         HttpContext httpContext,
         Exception exception,
@@ -57,9 +65,32 @@ public class GlobalExceptionHandler : IExceptionHandler
                 break;
         }
 
-        httpContext.Response.StatusCode = problemDetails.Status.Value;
-        httpContext.Response.ContentType = "application/problem+json";
-        await httpContext.Response.WriteAsJsonAsync(problemDetails, cancellationToken);
+        var statusCode = problemDetails.Status.Value;
+        problemDetails.Extensions["traceId"] = httpContext.TraceIdentifier;
+
+        if (statusCode >= StatusCodes.Status500InternalServerError)
+        {
+            _logger.LogError(
+                "Request failed with status {StatusCode}; trace {TraceId}; exception type {ExceptionType}.",
+                statusCode,
+                httpContext.TraceIdentifier,
+                exception.GetType().Name);
+        }
+        else
+        {
+            _logger.LogWarning(
+                "Request was rejected with status {StatusCode}; trace {TraceId}; exception type {ExceptionType}.",
+                statusCode,
+                httpContext.TraceIdentifier,
+                exception.GetType().Name);
+        }
+
+        httpContext.Response.StatusCode = statusCode;
+        await httpContext.Response.WriteAsJsonAsync(
+            problemDetails,
+            options: null,
+            contentType: "application/problem+json",
+            cancellationToken: cancellationToken);
 
         return true;
     }
