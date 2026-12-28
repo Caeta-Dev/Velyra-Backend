@@ -278,4 +278,126 @@ public class AlunosApiTests : IClassFixture<WebApplicationFactory<Program>>, IAs
         persisted.TenantId.Should().Be(tenantA);
         persisted.Ativo.Should().Be(created.Ativo);
     }
+
+    [Fact]
+    public async Task GetAndUpdateAluno_OwnTenant_ShouldReturnAndPersistChanges()
+    {
+        var tenant = Guid.NewGuid();
+        var create = ApiTestAuth.Request(HttpMethod.Post, "/alunos", tenant);
+        create.Content = JsonContent.Create(new CreateAlunoDto
+        {
+            Nome = "Cadastro inicial", Email = "initial@example.com", CPF = "05391510929",
+            DataNascimento = new DateOnly(2000, 1, 1)
+        });
+        var createdResponse = await _client.SendAsync(create);
+        createdResponse.StatusCode.Should().Be(HttpStatusCode.Created);
+        var created = (await createdResponse.Content.ReadFromJsonAsync<AlunoDto>())!;
+
+        var get = await _client.SendAsync(ApiTestAuth.Request(HttpMethod.Get, $"/alunos/{created.Id}", tenant));
+        get.StatusCode.Should().Be(HttpStatusCode.OK);
+        (await get.Content.ReadFromJsonAsync<AlunoDto>())!.Nome.Should().Be("Cadastro inicial");
+
+        var update = ApiTestAuth.Request(HttpMethod.Put, $"/alunos/{created.Id}", tenant);
+        update.Content = JsonContent.Create(new UpdateAlunoDto
+        {
+            Nome = "Cadastro atualizado", Email = "updated@example.com", CPF = "05391510929",
+            DataNascimento = new DateOnly(2001, 2, 3)
+        });
+        var updated = await _client.SendAsync(update);
+        updated.StatusCode.Should().Be(HttpStatusCode.NoContent);
+
+        var persistedResponse = await _client.SendAsync(ApiTestAuth.Request(HttpMethod.Get, $"/alunos/{created.Id}", tenant));
+        var persisted = (await persistedResponse.Content.ReadFromJsonAsync<AlunoDto>())!;
+        persisted.Nome.Should().Be("Cadastro atualizado");
+        persisted.Email.Should().Be("updated@example.com");
+        persisted.DataNascimento.Should().Be(new DateOnly(2001, 2, 3));
+    }
+
+    [Fact]
+    public async Task GetAndUpdateAluno_OtherTenant_ShouldReturn404AndLeaveDataUnchanged()
+    {
+        var ownerTenant = Guid.NewGuid();
+        var otherTenant = Guid.NewGuid();
+        var create = ApiTestAuth.Request(HttpMethod.Post, "/alunos", ownerTenant);
+        create.Content = JsonContent.Create(new CreateAlunoDto
+        {
+            Nome = "Privado", Email = "private@example.com", CPF = "05391510929",
+            DataNascimento = new DateOnly(2000, 1, 1)
+        });
+        var createdResponse = await _client.SendAsync(create);
+        var created = (await createdResponse.Content.ReadFromJsonAsync<AlunoDto>())!;
+
+        var get = await _client.SendAsync(ApiTestAuth.Request(HttpMethod.Get, $"/alunos/{created.Id}", otherTenant));
+        get.StatusCode.Should().Be(HttpStatusCode.NotFound);
+        var update = ApiTestAuth.Request(HttpMethod.Put, $"/alunos/{created.Id}", otherTenant);
+        update.Content = JsonContent.Create(new UpdateAlunoDto
+        {
+            Nome = "Tentativa", Email = "attempt@example.com", CPF = "05391510929",
+            DataNascimento = new DateOnly(2002, 4, 5)
+        });
+        var updateResponse = await _client.SendAsync(update);
+        updateResponse.StatusCode.Should().Be(HttpStatusCode.NotFound);
+
+        var options = new DbContextOptionsBuilder<AppDbContext>().UseSqlServer(_dbContainer.GetConnectionString()).Options;
+        await using var context = new AppDbContext(options);
+        var persisted = await context.Alunos.SingleAsync(a => a.Id == created.Id);
+        persisted.TenantId.Should().Be(ownerTenant);
+        persisted.Nome.Should().Be("Privado");
+        persisted.Email.Should().Be("private@example.com");
+        persisted.DataNascimento.Should().Be(new DateOnly(2000, 1, 1));
+    }
+
+    [Fact]
+    public async Task GetAndUpdateAluno_MissingId_ShouldReturn404()
+    {
+        var tenant = Guid.NewGuid();
+        var missingId = Guid.NewGuid();
+        var get = await _client.SendAsync(ApiTestAuth.Request(HttpMethod.Get, $"/alunos/{missingId}", tenant));
+        get.StatusCode.Should().Be(HttpStatusCode.NotFound);
+
+        var update = ApiTestAuth.Request(HttpMethod.Put, $"/alunos/{missingId}", tenant);
+        update.Content = JsonContent.Create(new UpdateAlunoDto
+        {
+            Nome = "Aluno", Email = "aluno@example.com", CPF = "05391510929",
+            DataNascimento = new DateOnly(2000, 1, 1)
+        });
+        var response = await _client.SendAsync(update);
+        response.StatusCode.Should().Be(HttpStatusCode.NotFound);
+    }
+
+    [Fact]
+    public async Task UpdateAluno_InvalidOrDuplicateCpf_ShouldReturn400Or409()
+    {
+        var tenant = Guid.NewGuid();
+        async Task<AlunoDto> Create(string name, string cpf)
+        {
+            var request = ApiTestAuth.Request(HttpMethod.Post, "/alunos", tenant);
+            request.Content = JsonContent.Create(new CreateAlunoDto
+            {
+                Nome = name, Email = $"{Guid.NewGuid():N}@example.com", CPF = cpf,
+                DataNascimento = new DateOnly(2000, 1, 1)
+            });
+            var response = await _client.SendAsync(request);
+            response.StatusCode.Should().Be(HttpStatusCode.Created);
+            return (await response.Content.ReadFromJsonAsync<AlunoDto>())!;
+        }
+
+        var first = await Create("Aluno primeiro", "05391510929");
+        await Create("Aluno segundo", "30030030030");
+        var invalid = ApiTestAuth.Request(HttpMethod.Put, $"/alunos/{first.Id}", tenant);
+        invalid.Content = JsonContent.Create(new UpdateAlunoDto
+        {
+            Nome = "Inválido", Email = "invalid@example.com", CPF = "12345678901",
+            DataNascimento = new DateOnly(2000, 1, 1)
+        });
+        (await _client.SendAsync(invalid)).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+
+        var duplicate = ApiTestAuth.Request(HttpMethod.Put, $"/alunos/{first.Id}", tenant);
+        duplicate.Content = JsonContent.Create(new UpdateAlunoDto
+        {
+            Nome = "Duplicado", Email = "duplicate@example.com", CPF = "30030030030",
+            DataNascimento = new DateOnly(2000, 1, 1)
+        });
+        (await _client.SendAsync(duplicate)).StatusCode.Should().Be(HttpStatusCode.Conflict);
+    }
 }
