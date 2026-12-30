@@ -176,7 +176,7 @@ jobs:
               <p>O relatório detalhado não pôde ser gerado; consulte os logs do workflow.</p>
             </body>
             </html>
-            HTML
+          HTML
           fi
 
       - name: Verificar evidências obrigatórias

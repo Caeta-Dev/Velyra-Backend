@@ -269,6 +269,18 @@ public class PlanosApiTests : IClassFixture<WebApplicationFactory<Program>>, IAs
         var response = await _client.SendAsync(updateRequest);
 
         response.StatusCode.Should().Be(HttpStatusCode.NotFound);
+
+        var options = new DbContextOptionsBuilder<AppDbContext>()
+            .UseSqlServer(_dbContainer.GetConnectionString())
+            .Options;
+        await using var context = new AppDbContext(options);
+        var persisted = await context.Planos.SingleAsync(p => p.Id == plano.Id);
+        persisted.TenantId.Should().Be(tenantA);
+        persisted.Nome.Should().Be(plano.Nome);
+        persisted.Descricao.Should().Be(plano.Descricao);
+        persisted.Valor.Should().Be(plano.Valor);
+        persisted.DuracaoMeses.Should().Be(plano.DuracaoMeses);
+        persisted.Ativo.Should().Be(plano.Ativo);
     }
 
     [Fact]

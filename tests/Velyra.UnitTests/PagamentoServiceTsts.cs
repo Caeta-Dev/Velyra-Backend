@@ -96,6 +96,54 @@ public class PagamentoServiceTests
     }
 
     [Fact]
+    public async Task Create_WithEmptyAlunoId_ShouldThrowArgumentException()
+    {
+        var dto = new CreatePagamentoDto
+        {
+            AlunoId = Guid.Empty,
+            Valor = 150m,
+            DataVencimento = DateTime.UtcNow.AddDays(10)
+        };
+
+        Func<Task> act = async () => await _pagamentoService.CreateAsync(dto);
+
+        await act.Should()
+            .ThrowAsync<ArgumentException>()
+            .WithMessage("*aluno é obrigatório*");
+
+        await _alunoRepositoryMock
+            .DidNotReceive()
+            .GetByIdAsync(Arg.Any<Guid>());
+        await _pagamentoRepositoryMock
+            .DidNotReceive()
+            .AddAsync(Arg.Any<Pagamento>());
+    }
+
+    [Fact]
+    public async Task Create_WithDefaultDueDate_ShouldThrowArgumentException()
+    {
+        var dto = new CreatePagamentoDto
+        {
+            AlunoId = Guid.NewGuid(),
+            Valor = 150m,
+            DataVencimento = default
+        };
+
+        Func<Task> act = async () => await _pagamentoService.CreateAsync(dto);
+
+        await act.Should()
+            .ThrowAsync<ArgumentException>()
+            .WithMessage("*data de vencimento é obrigatória*");
+
+        await _alunoRepositoryMock
+            .DidNotReceive()
+            .GetByIdAsync(Arg.Any<Guid>());
+        await _pagamentoRepositoryMock
+            .DidNotReceive()
+            .AddAsync(Arg.Any<Pagamento>());
+    }
+
+    [Fact]
     public async Task Create_WithAlunoNotFound_ShouldThrowKeyNotFoundException()
     {
         var alunoId = Guid.NewGuid();
@@ -230,6 +278,62 @@ public class PagamentoServiceTests
             .DidNotReceive()
             .Update(Arg.Any<Pagamento>());
 
+        await _pagamentoRepositoryMock
+            .DidNotReceive()
+            .SaveChangesAsync();
+    }
+
+    [Fact]
+    public async Task Baixar_WithEmptyMetodoPagamento_ShouldThrowArgumentException()
+    {
+        var dto = new BaixaPagamentoDto { MetodoPagamento = " " };
+
+        Func<Task> act = async () =>
+            await _pagamentoService.BaixarAsync(Guid.NewGuid(), dto);
+
+        await act.Should()
+            .ThrowAsync<ArgumentException>()
+            .WithMessage("*método de pagamento é obrigatório*");
+
+        await _pagamentoRepositoryMock
+            .DidNotReceive()
+            .GetByIdAsync(Arg.Any<Guid>());
+        await _pagamentoRepositoryMock
+            .DidNotReceive()
+            .TryBaixarAsync(Arg.Any<Pagamento>());
+    }
+
+    [Fact]
+    public async Task Baixar_WhenConditionalUpdateFails_ShouldThrowPagamentoJaPagoException()
+    {
+        var pagamentoId = Guid.NewGuid();
+        var pagamento = new Pagamento
+        {
+            Id = pagamentoId,
+            AlunoId = Guid.NewGuid(),
+            Valor = 150m,
+            DataVencimento = DateTime.UtcNow.AddDays(1),
+            DataRegistro = DateTime.UtcNow,
+            Status = StatusPagamento.Pendente
+        };
+
+        _pagamentoRepositoryMock
+            .GetByIdAsync(pagamentoId)
+            .Returns(pagamento);
+        _pagamentoRepositoryMock
+            .TryBaixarAsync(pagamento)
+            .Returns(false);
+
+        Func<Task> act = async () => await _pagamentoService.BaixarAsync(
+            pagamentoId,
+            new BaixaPagamentoDto { MetodoPagamento = "Pix" });
+
+        await act.Should()
+            .ThrowAsync<PagamentoJaPagoException>();
+
+        await _pagamentoRepositoryMock
+            .Received(1)
+            .TryBaixarAsync(pagamento);
         await _pagamentoRepositoryMock
             .DidNotReceive()
             .SaveChangesAsync();
